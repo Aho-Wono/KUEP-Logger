@@ -158,3 +158,36 @@ def test_without_gas_url_shows_banner(page, base_url):
     page.goto(f"{base_url}/site/index.html")
     assert page.locator("#setup-banner").is_visible()
     assert page.errors == []
+
+
+def test_timeline(app, base_url):
+    """左の使用状況: 今日〜2 日後の予定が出る・取消は出ない・空いたところを押すと開始日時になる"""
+    page = app
+    page.evaluate("""() => {
+      const d = new Date(); d.setHours(10, 0, 0, 0);
+      const mk = (name, h, extra = {}) => gasCall({action: 'create', force: true, record: {
+        name, org: '-', printer: 'P1S 1号機', start: new Date(d.getTime() + h * 3600e3).toISOString(), printMinutes: 120, ...extra}});
+      mk('今日の人', 0);
+      mk('明後日の人', 48);
+      mk('4日後の人', 96);
+      const c = mk('取消した人', 3);
+      gasCall({action: 'cancel', id: c.id, token: c.token});
+    }""")
+    page.reload()
+    page.wait_for_selector(".tl-ev")
+    names = page.locator(".tl-ev").all_inner_texts()
+    assert len(names) == 2 and "今日の人" in names[0] and "明後日の人" in names[1]
+    assert page.locator(".tl-legend").inner_text().split() == ["P1S", "1号機", "P1S", "2号機", "P2S", "3号機"]
+    # 次の日へ送ると 4 日後の人が出る
+    page.click(".tl-next")
+    page.click(".tl-next")
+    assert any("4日後の人" in t for t in page.locator(".tl-ev").all_inner_texts())
+    page.click(".tl-today")
+    # 明日の列の 15 時あたりを押す → 開始日時が明日 15:00
+    box = page.locator(".tl-grid").bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 15 / 24)
+    v = page.input_value("#start")
+    tomorrow = page.evaluate("() => { const d = new Date(Date.now() + 864e5); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }")
+    assert v == f"{tomorrow}T15:00"
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+    assert page.errors == []

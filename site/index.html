@@ -27,6 +27,12 @@
       受け口（Google Apps Script）の URL がまだ設定されていないため、登録はできません。管理者は README の手順で設定してください。
     </div>
 
+    <div class="reg-layout">
+    <aside class="card tl-card">
+      <h2>使用状況 <small>（3 日分）</small></h2>
+      <div id="timeline" class="timeline"></div>
+    </aside>
+
     <form id="form" class="card reg-card" novalidate>
       <div class="reg-top">
         <fieldset class="kind">
@@ -118,6 +124,7 @@
         <span id="form-msg" class="msg"></span>
       </div>
     </form>
+    </div>
   </main>
 
   <dialog id="dlg-conflict">

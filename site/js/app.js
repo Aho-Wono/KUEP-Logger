@@ -5,6 +5,7 @@ import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, orgLabel,
 import { formatMinutes, parseMinutes } from './parse.js';
 import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson } from './people.js';
 import { addMine } from './mine.js';
+import { Timeline } from './timeline.js';
 
 const NEW = '__new__';
 const MAT_KEY = 'kuep.materials';
@@ -51,7 +52,31 @@ function init() {
 
   setupScreenshot();
   updateEnd();
+  timeline = new Timeline($('#timeline'), {
+    days: 3,
+    printers: printerList,
+    onPick: (d) => {
+      $('#start').value = toLocalInput(d);
+      updateEnd();
+      $('#start').classList.add('picked');
+      setTimeout(() => $('#start').classList.remove('picked'), 900);
+    },
+  });
   loadPeople();
+  loadTimeline();
+}
+
+let timeline;
+async function loadTimeline() {
+  if (!apiReady()) { timeline.setStatus('受け口が未設定'); return; }
+  timeline.setStatus('読み込み中…');
+  try {
+    const r = await apiOk('history', {});
+    timeline.setRecords(r.records);
+    timeline.setStatus('');
+  } catch (e) {
+    timeline.setStatus('読めませんでした');
+  }
 }
 
 function fillSelect(sel, items, value) {
@@ -332,6 +357,7 @@ async function send(rec, force) {
     renderMaterials('');
     renderPrinters(rec.printer);
     loadPeople();
+    loadTimeline();
   } catch (e2) {
     msg.textContent = e2.message;
     msg.className = 'msg error';

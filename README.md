@@ -1,10 +1,10 @@
-# KUEP-3DP-Log-Collector
+# KUEP-Logger
 
 3D プリンターの使用予定と使用記録を、ブラウザから登録するためのサイトです。
 登録すると共有の Google カレンダーに予定が入り、Google スプレッドシートに記録が残ります。
 
-- 登録: https://aho-wono.github.io/KUEP-3DP-Log-Collector/
-- 使用履歴（だれでも見られる）: https://aho-wono.github.io/KUEP-3DP-Log-Collector/history.html
+- 登録: https://aho-wono.github.io/KUEP-Logger/
+- 使用履歴（だれでも見られる）: https://aho-wono.github.io/KUEP-Logger/history.html
 - 利用分析（管理者だけ。パスワードが要る）: `admin.html`（どこからもリンクしていません）
 - カレンダー: [Google カレンダー](https://calendar.google.com/calendar/embed?src=4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com&ctz=Asia%2FTokyo)
   / [iCal](https://calendar.google.com/calendar/ical/4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com/public/basic.ics)
@@ -45,7 +45,7 @@ Google Apps Script のウェブアプリ（カレンダーの持ち主の権限�
 
 カレンダー（`4j9h5u08kqjfhe9faj31ui71i4@group.calendar.google.com`）に**予定を書き込める Google アカウント**で行います。
 
-1. https://script.google.com/ で「新しいプロジェクト」を作り、名前を `KUEP-3DP-Log-Collector` などにする
+1. https://script.google.com/ で「新しいプロジェクト」を作り、名前を `KUEP-Logger` などにする
 2. `コード.gs` の中身を全部消して、このリポジトリの [`gas/Code.gs`](gas/Code.gs) を貼り付けて保存
 3. 歯車（プロジェクトの設定）
    - 「タイムゾーン」を `(GMT+09:00) 日本標準時` にする
@@ -53,7 +53,7 @@ Google Apps Script のウェブアプリ（カレンダーの持ち主の権限�
    - （別のカレンダーを使うときだけ）`CALENDAR_ID` にカレンダー ID を入れる
 4. エディタに戻り、関数 `setup` を選んで「実行」→ 権限の確認で許可する
    （「このアプリは Google で確認されていません」と出たら「詳細」→「（安全ではないページ）に移動」）。
-   実行ログに出るスプレッドシート（マイドライブの「KUEP-3DP-Log 使用記録」）が記録の置き場です
+   実行ログに出るスプレッドシート（マイドライブの「KUEP-Logger 使用記録」）が記録の置き場です
 5. 「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」
    - 次のユーザーとして実行: **自分**
    - アクセスできるユーザー: **全員**

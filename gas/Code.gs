@@ -1,5 +1,5 @@
 /**
- * KUEP-3DP-Log-Collector — Google Apps Script の受け口
+ * KUEP-Logger — Google Apps Script の受け口
  *
  * カレンダーの持ち主の Google アカウントで、ウェブアプリとしてデプロイする（README の手順）。
  *   実行するユーザー: 自分 / アクセスできるユーザー: 全員
@@ -47,7 +47,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'KUEP-3DP-Log-Collector' }))
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'KUEP-Logger' }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -56,7 +56,7 @@ function setup() {
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty('SPREADSHEET_ID');
   if (!id) {
-    var ss = SpreadsheetApp.create('KUEP-3DP-Log 使用記録');
+    var ss = SpreadsheetApp.create('KUEP-Logger 使用記録');
     id = ss.getId();
     props.setProperty('SPREADSHEET_ID', id);
   }
@@ -292,7 +292,7 @@ function eventDescription_(rec) {
     '状態: ' + (STATUS_LABEL[rec.status] || rec.status),
     '記録ID: ' + rec.id,
     '',
-    'KUEP-3DP-Log-Collector で登録'
+    'KUEP-Logger で登録'
   ];
   return lines.join('\n');
 }

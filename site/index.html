@@ -62,8 +62,8 @@
             <input id="name-new" type="text" maxlength="40" placeholder="名前" hidden>
           </label>
           <label class="field">
-            <span>連絡先</span>
-            <input id="contact" type="text" maxlength="100" placeholder="メールや Slack 名など">
+            <span>連絡先 <small>（任意）</small></span>
+            <input id="contact" type="text" maxlength="100" placeholder="空欄可（メール・Slack 名など）">
           </label>
         </section>
 
@@ -86,7 +86,8 @@
         <section class="col">
           <h3>3DP 情報</h3>
           <label class="field">
-            <span>使う 3DP <em>必須</em></span>
+            <span class="label-row">使う 3DP <em>必須</em>
+              <button type="button" id="edit-printers" class="linkish">名前を編集</button></span>
             <select id="printer"></select>
             <input id="printer-other" type="text" maxlength="40" placeholder="3DP の名前を入力" hidden>
           </label>
@@ -136,6 +137,17 @@
         <button value="cancel">戻って直す</button>
         <button value="force" class="danger">それでも登録する</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-printers">
+    <form method="dialog">
+      <h3>3DP の名前を編集</h3>
+      <p class="hint">名前を変えると、その 3DP のこれまでの記録とカレンダーの予定も新しい名前になります。
+        「削除」は選択肢から外すだけで、記録は消えません。新しい 3DP は登録画面の「自由入力」から足せます。</p>
+      <ul id="printer-list" class="printer-list"></ul>
+      <p id="printer-msg" class="msg"></p>
+      <div class="actions"><button value="close">閉じる</button></div>
     </form>
   </dialog>
 

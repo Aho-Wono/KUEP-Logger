@@ -78,7 +78,8 @@ def test_people(gas):
     assert r["orgs"] == [{"org": "-", "names": ["個人さん"]}, {"org": "ロボコン部", "names": ["田中", "小野"]}]
     # 登録されたフィラメントの種類（新しい順、重複なし）
     assert r["materials"] == ["PETG", "PLA-Silk"]
-    assert r["printers"] == ["Bambu Lab P1S"]
+    # 3DP の選択肢は受け口が持つ一覧（最初の 3 台＋登録で使われた名前）
+    assert r["printers"] == ["P1S 1号機", "P1S 2号機", "P2S 3号機", "Bambu Lab P1S"]
 
 
 def test_admin_password(gas):
@@ -109,3 +110,28 @@ def test_admin_lockout(gas):
 def test_validation(gas, patch, msg):
     r = gas({"action": "create", "record": {**REC, **patch}})
     assert not r["ok"] and msg in r["error"]
+
+
+def test_rename_and_remove_printer(gas):
+    a = gas({"action": "create", "record": {**REC, "printer": "P1S 2号機"}})
+    gas({"action": "create", "record": {**REC, "printer": "P1S 2号機", "start": "2026-12-04T05:00:00.000Z"}})
+    c = gas({"action": "create", "record": {**REC, "printer": "P1S 1号機"}})
+    r = gas({"action": "renamePrinter", "from": "P1S 2号機", "to": "P1S 2号機（窓側）"})
+    assert r["ok"] and r["changed"] == 2
+    assert r["printers"] == ["P1S 1号機", "P1S 2号機（窓側）", "P2S 3号機"]
+    hist = {x["id"]: x["printer"] for x in gas({"action": "history"})["records"]}
+    assert hist[a["id"]] == "P1S 2号機（窓側）" and hist[c["id"]] == "P1S 1号機"
+    # 2026-12 の予定はこれからの予定なので、カレンダーの題名も新しい名前
+    titles = sorted(e["title"] for e in gas.state()["events"].values())
+    assert sum("[P1S 2号機（窓側）]" in t for t in titles) == 2
+    # 名前が変わっても重なりの警告は効く
+    assert gas({"action": "create", "record": {**REC, "printer": "P1S 2号機（窓側）"}}).get("conflict")
+    # 同じ名前・空の名前・一覧にない名前は断る
+    assert "もうあります" in gas({"action": "renamePrinter", "from": "P1S 1号機", "to": "P2S 3号機"})["error"]
+    assert "名前を入れて" in gas({"action": "renamePrinter", "from": "P1S 1号機", "to": " "})["error"]
+    assert "一覧にありません" in gas({"action": "renamePrinter", "from": "無い", "to": "x"})["error"]
+    # 削除は選択肢から外すだけ
+    r = gas({"action": "removePrinter", "name": "P2S 3号機"})
+    assert r["printers"] == ["P1S 1号機", "P1S 2号機（窓側）"]
+    assert gas({"action": "people"})["printers"] == ["P1S 1号機", "P1S 2号機（窓側）"]
+    assert len(gas({"action": "history"})["records"]) == 3

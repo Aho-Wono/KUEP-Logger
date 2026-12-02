@@ -167,27 +167,51 @@ def test_timeline(app, base_url):
       const d = new Date(); d.setHours(10, 0, 0, 0);
       const mk = (name, h, extra = {}) => gasCall({action: 'create', force: true, record: {
         name, org: '-', printer: 'P1S 1号機', start: new Date(d.getTime() + h * 3600e3).toISOString(), printMinutes: 120, ...extra}});
+      mk('昨日の人', -24);
       mk('今日の人', 0);
       mk('明後日の人', 48);
-      mk('4日後の人', 96);
       const c = mk('取消した人', 3);
       gasCall({action: 'cancel', id: c.id, token: c.token});
     }""")
     page.reload()
     page.wait_for_selector(".tl-ev")
     names = page.locator(".tl-ev").all_inner_texts()
-    assert len(names) == 2 and "今日の人" in names[0] and "明後日の人" in names[1]
+    # 今日が真ん中（昨日・今日・明日）
+    assert len(names) == 2 and "昨日の人" in names[0] and "今日の人" in names[1]
+    assert "today" in page.locator(".tl-days > div").nth(1).get_attribute("class")
     assert page.locator(".tl-legend").inner_text().split() == ["P1S", "1号機", "P1S", "2号機", "P2S", "3号機"]
-    # 次の日へ送ると 4 日後の人が出る
+    # 次の日へ送ると明後日の人が出る。「今日」で戻る
     page.click(".tl-next")
-    page.click(".tl-next")
-    assert any("4日後の人" in t for t in page.locator(".tl-ev").all_inner_texts())
+    assert any("明後日の人" in t for t in page.locator(".tl-ev").all_inner_texts())
     page.click(".tl-today")
-    # 明日の列の 15 時あたりを押す → 開始日時が明日 15:00
+    assert "today" in page.locator(".tl-days > div").nth(1).get_attribute("class")
+    # 右の列（明日）の 15 時あたりを押す → 開始日時が明日 15:00
     box = page.locator(".tl-grid").bounding_box()
-    page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 15 / 24)
+    page.mouse.click(box["x"] + box["width"] * 0.83, box["y"] + box["height"] * 15 / 24)
     v = page.input_value("#start")
     tomorrow = page.evaluate("() => { const d = new Date(Date.now() + 864e5); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }")
     assert v == f"{tomorrow}T15:00"
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+    assert page.errors == []
+
+
+def test_rename_printer_from_screen(app, base_url):
+    page = app
+    assert "任意" in page.inner_text("label:has(#contact)")
+    page.click("#edit-printers")
+    li = page.locator("#printer-list li").nth(1)
+    li.locator("input").fill("P1S 2号機（窓側）")
+    li.locator("button[data-act=rename]").click()
+    page.wait_for_selector("#printer-msg.ok")
+    assert page.locator("#printer option").all_inner_texts() == ["P1S 1号機", "P1S 2号機（窓側）", "P2S 3号機", "自由入力"]
+    page.on("dialog", lambda d: d.accept())
+    page.locator("#printer-list li").nth(2).locator("button[data-act=remove]").click()
+    page.wait_for_function("document.querySelectorAll('#printer-list li').length === 2")
+    page.click("#dlg-printers button[value=close]")
+    assert page.locator("#printer option").all_inner_texts() == ["P1S 1号機", "P1S 2号機（窓側）", "自由入力"]
+    # ほかの端末（localStorage なし）でも同じ一覧
+    page.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('kuep.')) localStorage.removeItem(k); }")
+    page.reload()
+    page.wait_for_function("[...document.querySelectorAll('#printer option')].some(o => o.value === 'P1S 2号機（窓側）')")
+    assert "P2S 3号機" not in page.locator("#printer option").all_inner_texts()
     assert page.errors == []

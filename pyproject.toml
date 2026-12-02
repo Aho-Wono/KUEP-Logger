@@ -1,6 +1,6 @@
 [project]
 name = "kuep-logger"
-version = "0.4.1"
+version = "0.5.0"
 description = "3D プリンターの使用予定・使用記録を Google カレンダーとスプレッドシートに残す（ブラウザで動く）"
 requires-python = ">=3.12"
 # サイトは HTML と JavaScript だけ。ここに書くのは手元と CI の検査用

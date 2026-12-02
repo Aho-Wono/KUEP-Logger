@@ -274,3 +274,15 @@ input.picked { outline: 2px solid var(--accent); background: var(--accent-soft);
   .reg-layout .tl-card { order: 2; }
   .tl-body { min-height: 360px; }
 }
+
+/* 0.5.0: 3DP の名前の編集 */
+.label-row { display: flex; align-items: baseline; gap: 4px; }
+button.linkish {
+  margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent);
+  font-size: 12px; font-weight: 400; text-decoration: underline; cursor: pointer;
+}
+.printer-list { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 6px; }
+.printer-list li { display: flex; gap: 6px; align-items: center; }
+.printer-list input { flex: 1; }
+.printer-list button { padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+#dlg-printers { max-width: min(560px, calc(100vw - 32px)); }

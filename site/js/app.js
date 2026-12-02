@@ -12,7 +12,7 @@ const MAT_KEY = 'kuep.materials';
 const PRN_KEY = 'kuep.printers';
 let people = mergePeople([], localPeople());
 let serverMaterials = [];
-let serverPrinters = [];
+let serverPrinters = null;   // 受け口が持つ 3DP の名前の一覧（読めるまでは null）
 
 // ---------------------------------------------------------------- 初期化
 
@@ -51,6 +51,7 @@ function init() {
   $$('[data-ocr]').forEach((el) => el.addEventListener('input', () => el.classList.remove('from-ocr')));
 
   setupScreenshot();
+  setupPrinterEditor();
   updateEnd();
   timeline = new Timeline($('#timeline'), {
     days: 3,
@@ -94,7 +95,7 @@ async function loadPeople() {
     const org = currentOrg(), name = currentName();
     people = mergePeople(r.orgs, localPeople());
     serverMaterials = r.materials || [];
-    serverPrinters = r.printers || [];
+    if (Array.isArray(r.printers) && r.printers.length) serverPrinters = r.printers;
     renderOrgs(org, name);
     renderMaterials();
     renderPrinters();
@@ -161,10 +162,66 @@ function rememberMaterial(m) {
 
 // ---------------------------------------------------------------- 使う 3DP
 
+/** 受け口の一覧があればそれ（名前の編集が全員に効く）。無ければ設定の一覧＋この端末で入れたもの */
 function printerList() {
+  if (serverPrinters) return [...serverPrinters];
   const list = [...CONFIG.PRINTERS];
-  for (const p of [...store.get(PRN_KEY, []), ...serverPrinters]) if (p && !list.includes(p)) list.push(p);
+  for (const p of store.get(PRN_KEY, [])) if (p && !list.includes(p)) list.push(p);
   return list;
+}
+
+function setupPrinterEditor() {
+  const dlg = $('#dlg-printers');
+  $('#edit-printers').addEventListener('click', () => {
+    $('#printer-msg').textContent = '';
+    renderPrinterEditor();
+    dlg.showModal();
+  });
+  $('#printer-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    e.preventDefault();
+    const li = btn.closest('li');
+    const from = li.dataset.name;
+    const msg = $('#printer-msg');
+    msg.className = 'msg';
+    msg.textContent = '保存中…';
+    try {
+      let r;
+      if (btn.dataset.act === 'rename') {
+        const to = li.querySelector('input').value.trim();
+        if (!to) throw new Error('名前を入れてください');
+        if (to === from) { msg.textContent = ''; return; }
+        r = await api('renamePrinter', { from, to });
+        if (!r.ok) throw new Error(r.error);
+        if (store.get('kuep.lastPrinter', '') === from) store.set('kuep.lastPrinter', to);
+        if ($('#printer').value === from) { serverPrinters = r.printers; renderPrinters(to); }
+        msg.textContent = `「${from}」を「${to}」に変えました（記録 ${r.changed} 件）`;
+      } else {
+        if (!confirm(`「${from}」を選択肢から外しますか？（記録は消えません）`)) { msg.textContent = ''; return; }
+        r = await api('removePrinter', { name: from });
+        if (!r.ok) throw new Error(r.error);
+        msg.textContent = `「${from}」を選択肢から外しました`;
+      }
+      msg.className = 'msg ok';
+      serverPrinters = r.printers;
+      renderPrinters();
+      renderPrinterEditor();
+      loadTimeline();
+    } catch (err) {
+      msg.className = 'msg error';
+      msg.textContent = /不明な操作/.test(err.message)
+        ? '受け口（GAS）が古いため編集できません。管理者に Code.gs の再デプロイを頼んでください'
+        : err.message;
+    }
+  });
+}
+
+function renderPrinterEditor() {
+  $('#printer-list').innerHTML = printerList().map((p) => `<li data-name="${esc(p)}">
+      <input type="text" maxlength="40" value="${esc(p)}" aria-label="3DP の名前">
+      <button type="button" data-act="rename">名前を保存</button>
+      <button type="button" data-act="remove" class="danger">削除</button></li>`).join('');
 }
 
 function renderPrinters(value) {

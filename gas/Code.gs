@@ -12,6 +12,8 @@
  */
 
 var DEFAULT_CALENDAR_ID = '4j9h5u08kqjfhe9faj31ui71i4@group.calendar.google.com';
+// 3DP の選択肢の最初の中身（スクリプト プロパティ PRINTERS に JSON で持ち、画面から名前の編集・追加・削除ができる）
+var DEFAULT_PRINTERS = ['P1S 1号機', 'P1S 2号機', 'P2S 3号機'];
 var SHEET_NAME = 'records';
 var HEADERS = [
   'id', 'createdAt', 'updatedAt', 'status', 'kind',
@@ -78,6 +80,8 @@ function handle_(body) {
     case 'cancel': return withLock_(function () { return cancel_(body); });
     case 'history': return history_(body);
     case 'people': return people_();
+    case 'renamePrinter': return withLock_(function () { return renamePrinter_(body); });
+    case 'removePrinter': return withLock_(function () { return removePrinter_(body); });
     case 'admin': return admin_(body);
     default: throw new Error('不明な操作です: ' + body.action);
   }
@@ -99,6 +103,7 @@ function create_(body) {
     return { ok: false, conflict: conflicts.map(publicView_) };
   }
 
+  addPrinter_(rec.printer);
   var token = Utilities.getUuid();
   rec.tokenHash = hash_(token);
   rec.eventId = createEvent_(rec);
@@ -151,12 +156,10 @@ function history_(body) {
 
 /** これまでに登録された団体と、その団体の使用者名（入力欄の選択肢に使う） */
 function people_() {
-  var map = {}, materials = {}, printers = {};
+  var map = {}, materials = {};
   readAll_().forEach(function (r) {
     var mat = r.rec.filamentType;
     if (mat && r.rec.status !== 'cancelled' && (materials[mat] || '') < r.rec.start) materials[mat] = r.rec.start;
-    var prn = r.rec.printer;
-    if (prn && r.rec.status !== 'cancelled' && (printers[prn] || '') < r.rec.start) printers[prn] = r.rec.start;
     var org = r.rec.org || '-', name = r.rec.name;
     if (!name || r.rec.status === 'cancelled') return;   // 取消した登録（試しの登録など）は選択肢に出さない
     if (!map[org]) map[org] = {};
@@ -167,8 +170,65 @@ function people_() {
     return { org: org, names: names };
   });
   var mats = Object.keys(materials).sort(function (a, b) { return materials[a] < materials[b] ? 1 : -1; });
-  var prns = Object.keys(printers).sort(function (a, b) { return printers[a] < printers[b] ? 1 : -1; });
-  return { ok: true, orgs: orgs, materials: mats, printers: prns };
+  return { ok: true, orgs: orgs, materials: mats, printers: getPrinters_() };
+}
+
+// ---------------------------------------------------------------- 3DP の名前
+
+function getPrinters_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('PRINTERS');
+  if (!raw) return DEFAULT_PRINTERS.slice();
+  try { return JSON.parse(raw); } catch (e) { return DEFAULT_PRINTERS.slice(); }
+}
+
+function setPrinters_(list) {
+  PropertiesService.getScriptProperties().setProperty('PRINTERS', JSON.stringify(list));
+}
+
+function printerName_(v) {
+  var name = String(v == null ? '' : v).trim();
+  if (!name) throw new Error('3DP の名前を入れてください');
+  if (name.length > LIMITS.printer) throw new Error('3DP の名前が長すぎます（' + LIMITS.printer + ' 文字まで）');
+  return name;
+}
+
+function addPrinter_(name) {
+  var list = getPrinters_();
+  if (list.indexOf(name) < 0) { list.push(name); setPrinters_(list); }
+}
+
+/** 名前を変える。その 3DP の記録も新しい名前にし、これからの予定はカレンダーの表示も直す */
+function renamePrinter_(body) {
+  var from = printerName_(body.from), to = printerName_(body.to);
+  var list = getPrinters_();
+  var i = list.indexOf(from);
+  if (i < 0) throw new Error('その 3DP は一覧にありません: ' + from);
+  if (from === to) return { ok: true, printers: list, changed: 0 };
+  if (list.indexOf(to) >= 0) throw new Error('同じ名前の 3DP がもうあります: ' + to);
+  list[i] = to;
+  setPrinters_(list);
+
+  var rows = readAll_();
+  var now = Date.now(), changed = 0;
+  rows.forEach(function (r) {
+    if (r.rec.printer !== from) return;
+    r.rec.printer = to;
+    changed++;
+    if (r.rec.status !== 'cancelled' && r.rec.eventId && new Date(r.rec.end).getTime() >= now) updateEvent_(r.rec);
+  });
+  if (changed) {
+    getSheet_().getRange(2, 1, rows.length, HEADERS.length)
+      .setValues(rows.map(function (r) { return toRow_(r.rec); }));
+  }
+  return { ok: true, printers: list, changed: changed };
+}
+
+/** 選択肢から外す（記録は消さない） */
+function removePrinter_(body) {
+  var name = printerName_(body.name);
+  var list = getPrinters_().filter(function (p) { return p !== name; });
+  setPrinters_(list);
+  return { ok: true, printers: list };
 }
 
 function admin_(body) {

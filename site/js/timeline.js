@@ -40,7 +40,7 @@ export class Timeline {
     this.printers = opt.printers;
     this.onPick = opt.onPick;
     this.records = [];
-    this.first = startOfDay(new Date());
+    this.first = this.home();
     root.innerHTML = `
       <div class="tl-head">
         <button type="button" class="ghost tl-prev" title="前の日">‹</button>
@@ -53,12 +53,15 @@ export class Timeline {
       <div class="tl-legend"></div>`;
     root.querySelector('.tl-prev').addEventListener('click', () => this.shift(-1));
     root.querySelector('.tl-next').addEventListener('click', () => this.shift(1));
-    root.querySelector('.tl-today').addEventListener('click', () => { this.first = startOfDay(new Date()); this.render(); });
+    root.querySelector('.tl-today').addEventListener('click', () => { this.first = this.home(); this.render(); });
     root.querySelector('.tl-grid').addEventListener('click', (e) => this.pick(e));
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.render());
     setInterval(() => this.renderNow(), 60000);
     this.render();
   }
+
+  /** 今日が真ん中に来る最初の日（3 日なら昨日） */
+  home() { return new Date(startOfDay(new Date()).getTime() - Math.floor(this.days / 2) * DAY); }
 
   shift(n) { this.first = new Date(this.first.getTime() + n * DAY); this.render(); }
 

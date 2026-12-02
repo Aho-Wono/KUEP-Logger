@@ -153,7 +153,7 @@ function people_() {
   var map = {};
   readAll_().forEach(function (r) {
     var org = r.rec.org || '-', name = r.rec.name;
-    if (!name) return;
+    if (!name || r.rec.status === 'cancelled') return;   // 取消した登録（試しの登録など）は選択肢に出さない
     if (!map[org]) map[org] = {};
     map[org][name] = (map[org][name] || '') < r.rec.start ? r.rec.start : map[org][name];
   });

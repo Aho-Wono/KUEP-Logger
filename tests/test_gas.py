@@ -70,6 +70,8 @@ def test_people(gas):
     gas({"action": "create", "record": REC})
     gas({"action": "create", "record": {**REC, "name": "田中", "start": "2026-12-04T05:00:00.000Z"}})
     gas({"action": "create", "record": {**REC, "name": "個人さん", "org": "-", "start": "2026-12-05T05:00:00.000Z"}})
+    t = gas({"action": "create", "record": {**REC, "name": "試し", "org": "-", "start": "2026-12-06T05:00:00.000Z"}})
+    gas({"action": "cancel", "id": t["id"], "token": t["token"]})
     r = gas({"action": "people"})
     assert r["orgs"] == [{"org": "-", "names": ["個人さん"]}, {"org": "ロボコン部", "names": ["田中", "小野"]}]
 

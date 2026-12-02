@@ -48,13 +48,15 @@ def test_full_flow(app, base_url):
     assert page.input_value("#meters") == "28.78"
     assert page.input_value("#minutes") == "3h46m"
     assert page.input_value("#material") == "PETG"
-    assert page.input_value("#printer") == "Bambu Lab P1S"
+    # スクショは機種（P1S）しかわからないので、選んである号機のまま
+    assert page.input_value("#printer") == "P1S 1号機"
+    assert page.locator("#printer option").all_inner_texts() == ["P1S 1号機", "P1S 2号機", "P2S 3号機", "自由入力"]
     assert "終了 12/10(木) 16:46" in page.inner_text("#end-text")
 
     page.click("#submit")
     page.wait_for_selector("#form-msg.ok")
     ev = events(page)
-    assert len(ev) == 1 and ev[0]["title"] == "[P1S] 小野（ロボコン部） PETG 87.91g"
+    assert len(ev) == 1 and ev[0]["title"] == "[P1S 1号機] 小野（ロボコン部） PETG 87.91g"
     # 同じ画面の履歴の表に出て、連絡先と備考が見える
     page.wait_for_function("document.querySelectorAll('#rows tr[data-id]').length === 1")
     row = rows(page).first.inner_text()
@@ -86,8 +88,24 @@ def test_full_flow(app, base_url):
     page.wait_for_selector("#rows tr[data-id]")
     assert "PLA-Silk" in page.locator("#material option").all_inner_texts()
 
-    # 表の行から結果を記録（新しい順なので 15:00 の行が先頭）
-    first = rows(page).first
+    # 3DP の自由入力 → 次から選択肢に出る
+    page.select_option("#printer", "__new__")
+    page.fill("#printer-other", "研究室の X1C")
+    page.fill("#start", "2026-12-11T10:00")
+    page.click("#submit")
+    page.wait_for_selector("#form-msg.ok")
+    page.wait_for_function("document.querySelectorAll('#rows tr[data-id]').length === 3")
+    page.reload()
+    page.wait_for_selector("#rows tr[data-id]")
+    assert page.input_value("#printer") == "研究室の X1C"        # 前回の 3DP が選ばれている
+    assert "研究室の X1C" in page.locator("#printer option").all_inner_texts()
+    page.evaluate("() => localStorage.removeItem('kuep.printers')")
+    page.reload()
+    page.wait_for_selector("#rows tr[data-id]")
+    assert "研究室の X1C" in page.locator("#printer option").all_inner_texts()   # 受け口の記録からも出る
+
+    # 表の行から結果を記録（新しい順なので 12/11 → 12/10 15:00 の順）
+    first = rows(page).nth(1)
     assert "個人さん" in first.inner_text()
     first.locator("button[data-act=done]").click()
     page.select_option("#done-status", "failed")
@@ -99,11 +117,11 @@ def test_full_flow(app, base_url):
 
     # 取消 → 表から消える（「取消も表示」で見える）
     page.on("dialog", lambda d: d.accept())
-    rows(page).nth(1).locator("button[data-act=cancel]").click()
-    page.wait_for_function("document.querySelectorAll('#rows tr[data-id]').length === 1")
-    assert len(events(page)) == 1
+    rows(page).nth(2).locator("button[data-act=cancel]").click()
+    page.wait_for_function("document.querySelectorAll('#rows tr[data-id]').length === 2")
+    assert len(events(page)) == 2
     page.check("#f-cancelled")
-    assert rows(page).count() == 2
+    assert rows(page).count() == 3
 
     # 検索
     page.fill("#f-q", "試作")
@@ -121,7 +139,7 @@ def test_full_flow(app, base_url):
     page.fill("#password", "secret-pw")
     page.click("#login button")
     page.wait_for_selector("#dash:not([hidden])")
-    assert "4.5 g" in page.inner_text("#summary")      # 取消した 1 件目は数えない
+    assert "4.5 g" in page.inner_text("#summary")      # 実際の 4.5 ＋ X1C（量は未入力）。取消した 1 件目は数えない
     with page.expect_download() as dl:
         page.click("#csv")
     assert dl.value.suggested_filename.endswith(".csv")

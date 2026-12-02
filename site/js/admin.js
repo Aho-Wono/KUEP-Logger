@@ -110,7 +110,7 @@ function render() {
   groupTable('#t-org', '団体', org, orgLabel);
   groupTable('#t-person', '使用者', person);
   groupTable('#t-material', 'フィラメント', mat);
-  groupTable('#t-printer', 'プリンター', printer);
+  groupTable('#t-printer', '3DP', printer);
   drawCharts(list, org, person, mat);
   renderRows();
 }
@@ -200,7 +200,7 @@ function renderRows() {
 function downloadCsv() {
   const cols = [
     ['id', 'ID'], ['status', '状態'], [(r) => fmtDateTime(r.start, true), '開始'], [(r) => fmtDateTime(r.end, true), '終了'],
-    ['name', '使用者'], ['org', '団体'], ['contact', '連絡先'], ['printer', 'プリンター'],
+    ['name', '使用者'], ['org', '団体'], ['contact', '連絡先'], ['printer', '3DP'],
     ['filamentType', '種類'], ['color', '色'], ['grams', '予定 g'], ['actualGrams', '実際 g'],
     ['meters', '長さ m'], ['printMinutes', '造形時間（分）'], ['note', '備考'], ['createdAt', '登録日時'],
   ];

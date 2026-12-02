@@ -9,8 +9,10 @@ import { filterRecords, totals } from './stats.js';
 const NEW = '__new__';
 const MINE_KEY = 'kuep.mine';
 const MAT_KEY = 'kuep.materials';
+const PRN_KEY = 'kuep.printers';
 let people = mergePeople([], localPeople());
 let serverMaterials = [];
+let serverPrinters = [];
 let records = [];
 
 // ---------------------------------------------------------------- 初期化
@@ -21,7 +23,7 @@ function init() {
   $('#ics-link').href = CONFIG.CALENDAR_ICS;
   $('#setup-banner').hidden = apiReady();
 
-  fillSelect($('#printer'), CONFIG.PRINTERS.map((p) => [p, p]).concat([['その他', 'その他']]));
+  renderPrinters(store.get('kuep.lastPrinter', CONFIG.PRINTERS[0]));
   renderMaterials();
   fillSelect($('#f-org'), [['', 'すべての団体']]);
 
@@ -37,6 +39,10 @@ function init() {
   $('#material').addEventListener('change', () => {
     $('#material-other').hidden = $('#material').value !== NEW;
     if ($('#material').value === NEW) $('#material-other').focus();
+  });
+  $('#printer').addEventListener('change', () => {
+    $('#printer-other').hidden = $('#printer').value !== NEW;
+    if ($('#printer').value === NEW) $('#printer-other').focus();
   });
   $('#start').addEventListener('input', updateEnd);
   $('#minutes').addEventListener('input', updateEnd);
@@ -77,8 +83,10 @@ async function loadPeople() {
     const org = currentOrg(), name = currentName();
     people = mergePeople(r.orgs, localPeople());
     serverMaterials = r.materials || [];
+    serverPrinters = r.printers || [];
     renderOrgs(org, name);
     renderMaterials();
+    renderPrinters();
   } catch (e) {
     // 選択肢が取れなくても登録はできる
   }
@@ -138,6 +146,31 @@ function renderMaterials(value) {
 function rememberMaterial(m) {
   if (!m || CONFIG.MATERIALS.includes(m)) return;
   store.set(MAT_KEY, [m, ...store.get(MAT_KEY, []).filter((x) => x !== m)].slice(0, 30));
+}
+
+// ---------------------------------------------------------------- 使う 3DP
+
+function printerList() {
+  const list = [...CONFIG.PRINTERS];
+  for (const p of [...store.get(PRN_KEY, []), ...serverPrinters]) if (p && !list.includes(p)) list.push(p);
+  return list;
+}
+
+function renderPrinters(value) {
+  const sel = $('#printer');
+  const cur = value ?? sel.value;
+  fillSelect(sel, [...printerList().map((p) => [p, p]), [NEW, '自由入力']], cur);
+  $('#printer-other').hidden = sel.value !== NEW;
+}
+
+function currentPrinter() {
+  return $('#printer').value === NEW ? $('#printer-other').value.trim() : $('#printer').value;
+}
+
+function rememberPrinter(p) {
+  store.set('kuep.lastPrinter', p);
+  if (!p || CONFIG.PRINTERS.includes(p)) return;
+  store.set(PRN_KEY, [p, ...store.get(PRN_KEY, []).filter((x) => x !== p)].slice(0, 30));
 }
 
 // ---------------------------------------------------------------- 時間
@@ -223,11 +256,16 @@ function applyOcr(v) {
     set('#material', v.filamentType, v.filamentType);
   }
   if (v.printer) {
-    const sel = $('#printer');
-    if (![...sel.options].some((o) => o.value === v.printer)) {
-      sel.insertAdjacentHTML('afterbegin', `<option value="${esc(v.printer)}">${esc(v.printer)}</option>`);
+    // スクショからは機種（P1S など）しかわからない。号機は選んでもらい、機種が今の選択と違うときだけ候補に切り替える
+    const model = v.printer.replace(/^Bambu\s*Lab\s*/i, '').split(' ')[0].toUpperCase();
+    const cur = currentPrinter().toUpperCase();
+    const match = printerList().filter((p) => p.toUpperCase().includes(model));
+    if (match.length && !cur.includes(model)) {
+      $('#printer-other').hidden = true;
+      set('#printer', match[0], match.length > 1 ? `${match[0]}（号機を確認）` : match[0]);
+    } else if (cur.includes(model)) {
+      got.push(`3DP ${model}`);
     }
-    set('#printer', v.printer, v.printer);
   }
   updateEnd();
   const box = $('#ocr-result');
@@ -249,7 +287,7 @@ function collect() {
     org: currentOrg(),
     name: currentName(),
     contact: $('#contact').value.trim(),
-    printer: $('#printer').value,
+    printer: currentPrinter(),
     start: isNaN(startD) ? '' : startD.toISOString(),
     printMinutes: minutes === '' || isNaN(minutes) ? '' : minutes,
     filamentType: material,
@@ -263,6 +301,7 @@ function collect() {
 function check(rec) {
   if (!rec.org) return '団体を選ぶか入力してください（個人なら「-」）';
   if (!rec.name) return '使用者の名前を入れてください';
+  if (!rec.printer) return '使う 3DP を選ぶか入力してください';
   if (!rec.start) return '開始日時を入れてください';
   if (isNaN(parseMinutes($('#minutes').value))) return '造形時間の書き方が読めません（例 3h46m）';
   if ($('#material').value === NEW && !rec.filamentType) return 'フィラメントの種類を入力してください';
@@ -293,6 +332,7 @@ async function send(rec, force) {
     }
     rememberPerson(rec.org, rec.name);
     rememberMaterial(rec.filamentType);
+    rememberPrinter(rec.printer);
     addMine(r.id, r.token);
     msg.textContent = '登録しました。カレンダーに入りました。';
     msg.className = 'msg ok';
@@ -301,6 +341,7 @@ async function send(rec, force) {
     people = mergePeople([], localPeople());
     renderOrgs(rec.org, rec.name);
     renderMaterials('');
+    renderPrinters(rec.printer);
     await loadAll();
   } catch (e2) {
     msg.textContent = e2.message;

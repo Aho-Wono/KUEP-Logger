@@ -151,10 +151,12 @@ function history_(body) {
 
 /** これまでに登録された団体と、その団体の使用者名（入力欄の選択肢に使う） */
 function people_() {
-  var map = {}, materials = {};
+  var map = {}, materials = {}, printers = {};
   readAll_().forEach(function (r) {
     var mat = r.rec.filamentType;
     if (mat && r.rec.status !== 'cancelled' && (materials[mat] || '') < r.rec.start) materials[mat] = r.rec.start;
+    var prn = r.rec.printer;
+    if (prn && r.rec.status !== 'cancelled' && (printers[prn] || '') < r.rec.start) printers[prn] = r.rec.start;
     var org = r.rec.org || '-', name = r.rec.name;
     if (!name || r.rec.status === 'cancelled') return;   // 取消した登録（試しの登録など）は選択肢に出さない
     if (!map[org]) map[org] = {};
@@ -165,7 +167,8 @@ function people_() {
     return { org: org, names: names };
   });
   var mats = Object.keys(materials).sort(function (a, b) { return materials[a] < materials[b] ? 1 : -1; });
-  return { ok: true, orgs: orgs, materials: mats };
+  var prns = Object.keys(printers).sort(function (a, b) { return printers[a] < printers[b] ? 1 : -1; });
+  return { ok: true, orgs: orgs, materials: mats, printers: prns };
 }
 
 function admin_(body) {
@@ -190,7 +193,7 @@ function validate_(src) {
   });
   if (!rec.name) throw new Error('使用者名を入れてください');
   if (!rec.org) throw new Error('団体を入れてください（個人なら「-」）');
-  if (!rec.printer) throw new Error('プリンターを選んでください');
+  if (!rec.printer) throw new Error('使う 3DP を選んでください');
 
   var start = new Date(src.start);
   if (isNaN(start.getTime())) throw new Error('開始日時が正しくありません');
@@ -280,7 +283,7 @@ function eventDescription_(rec) {
     '使用者: ' + rec.name,
     '団体: ' + (rec.org === '-' ? '-（個人）' : rec.org),
     '連絡先: ' + (rec.contact || '-'),
-    'プリンター: ' + rec.printer,
+    '3DP: ' + rec.printer,
     'フィラメント: ' + ([rec.filamentType, rec.color].filter(String).join(' ') || '-'),
     '使用量（予定）: ' + (rec.grams !== '' ? rec.grams + ' g' : '-') + (rec.meters !== '' ? ' / ' + rec.meters + ' m' : ''),
     '使用量（実際）: ' + (rec.actualGrams !== '' ? rec.actualGrams + ' g' : '-'),

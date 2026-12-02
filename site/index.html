@@ -60,8 +60,9 @@
               <input id="contact" type="text" maxlength="100" placeholder="メールや Slack 名など">
             </label>
             <label class="field">
-              <span>プリンター <em>必須</em></span>
+              <span>使う 3DP <em>必須</em></span>
               <select id="printer"></select>
+              <input id="printer-other" type="text" maxlength="40" placeholder="3DP の名前を入力" hidden>
             </label>
             <label class="field">
               <span>開始日時 <em>必須</em></span>
@@ -116,7 +117,7 @@
       <div class="table-wrap sheet">
         <table>
           <thead><tr>
-            <th>状態</th><th>日時</th><th class="num">時間</th><th>プリンター</th><th>使用者</th><th>団体</th>
+            <th>状態</th><th>日時</th><th class="num">時間</th><th>3DP</th><th>使用者</th><th>団体</th>
             <th>連絡先</th><th>フィラメント</th><th>色</th><th class="num">使用量 g</th><th>備考</th><th></th>
           </tr></thead>
           <tbody id="rows"><tr><td colspan="12" class="empty">読み込み中…</td></tr></tbody>

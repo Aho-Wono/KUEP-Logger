@@ -78,6 +78,7 @@ def test_people(gas):
     assert r["orgs"] == [{"org": "-", "names": ["個人さん"]}, {"org": "ロボコン部", "names": ["田中", "小野"]}]
     # 登録されたフィラメントの種類（新しい順、重複なし）
     assert r["materials"] == ["PETG", "PLA-Silk"]
+    assert r["printers"] == ["Bambu Lab P1S"]
 
 
 def test_admin_password(gas):

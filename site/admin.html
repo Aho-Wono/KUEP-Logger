@@ -39,7 +39,7 @@
               <option value="fy">今年度（4月〜）</option>
             </select></label>
           <label class="field"><span>団体</span><select id="f-org"></select></label>
-          <label class="field"><span>プリンター</span><select id="f-printer"></select></label>
+          <label class="field"><span>3DP</span><select id="f-printer"></select></label>
           <button id="reload" type="button">再読み込み</button>
           <button id="csv" type="button">CSV を保存</button>
           <button id="logout" type="button" class="ghost">ログアウト</button>
@@ -65,7 +65,7 @@
         <div class="table-wrap"><table id="t-person"></table></div>
       </section>
       <section class="card">
-        <h2>フィラメント別・プリンター別</h2>
+        <h2>フィラメント別・3DP 別</h2>
         <div class="charts">
           <div class="table-wrap"><table id="t-material"></table></div>
           <div class="table-wrap"><table id="t-printer"></table></div>
@@ -77,7 +77,7 @@
         <label><input id="f-cancelled" type="checkbox"> 取消も表示</label>
         <div class="table-wrap" style="max-height:600px;margin-top:8px">
           <table>
-            <thead><tr><th>状態</th><th>日時</th><th>使用者</th><th>団体</th><th>連絡先</th><th>プリンター</th>
+            <thead><tr><th>状態</th><th>日時</th><th>使用者</th><th>団体</th><th>連絡先</th><th>3DP</th>
               <th>フィラメント</th><th class="num">予定 g</th><th class="num">実際 g</th><th class="num">時間</th>
               <th>備考</th><th></th></tr></thead>
             <tbody id="rows"></tbody>

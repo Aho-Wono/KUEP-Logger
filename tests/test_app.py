@@ -278,3 +278,22 @@ def test_admin_operations(app, base_url):
     assert "田中" not in names and "小野（直した）" in names
     assert "PLA-Silk" not in page.locator("#material option").all_inner_texts()
     assert page.errors == []
+
+
+def test_old_gas_message(app, base_url):
+    """受け口が古い版（deleteRecord を知らない）のとき、再デプロイが要るとわかる文を出す"""
+    page = app
+    page.evaluate("""() => gasCall({action: 'create', record: {name: '小野', org: '-', printer: 'P1S 1号機',
+      start: '2026-12-10T01:00:00.000Z', printMinutes: 60}})""")
+    page.goto(f"{base_url}/site/admin.html")
+    # 古い GAS のふり
+    page.evaluate("""() => { const h = window.KUEP_API_HANDLER;
+      window.KUEP_API_HANDLER = async (b) => b.action === 'deleteRecord' ? {ok: false, error: '不明な操作です: deleteRecord'} : h(b); }""")
+    page.fill("#password", "secret-pw")
+    page.click("#login button")
+    page.wait_for_selector("#rows tr[data-id]")
+    page.on("dialog", lambda d: d.accept())
+    page.locator("#rows button[data-act=delete]").click()
+    toast = page.wait_for_selector(".toast.error")
+    assert "古い版" in toast.inner_text() and "新バージョン" in toast.inner_text()
+    assert page.locator("#rows tr[data-id]").count() == 1

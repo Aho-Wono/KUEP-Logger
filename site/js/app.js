@@ -1,6 +1,6 @@
 // 登録画面（スクロールなしの 1 画面: 使用者情報・時刻情報・3DP 情報の 3 列＋備考）
 import { CONFIG } from './config.js';
-import { api, apiOk, apiReady } from './api.js';
+import { api, apiOk, apiReady, explain } from './api.js';
 import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, orgLabel, initHeader } from './util.js';
 import { formatMinutes, parseMinutes } from './parse.js';
 import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson } from './people.js';
@@ -203,14 +203,14 @@ function setupPrinterEditor() {
         if (!to) throw new Error('名前を入れてください');
         if (to === from) { msg.textContent = ''; return; }
         r = await api('renamePrinter', { from, to });
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw new Error(explain(r.error));
         if (store.get('kuep.lastPrinter', '') === from) store.set('kuep.lastPrinter', to);
         if ($('#printer').value === from) { serverPrinters = r.printers; renderPrinters(to); }
         msg.textContent = `「${from}」を「${to}」に変えました（記録 ${r.changed} 件）`;
       } else {
         if (!confirm(`「${from}」を選択肢から外しますか？（記録は消えません）`)) { msg.textContent = ''; return; }
         r = await api('removePrinter', { name: from });
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw new Error(explain(r.error));
         msg.textContent = `「${from}」を選択肢から外しました`;
       }
       msg.className = 'msg ok';
@@ -220,9 +220,7 @@ function setupPrinterEditor() {
       loadTimeline();
     } catch (err) {
       msg.className = 'msg error';
-      msg.textContent = /不明な操作/.test(err.message)
-        ? '受け口（GAS）が古いため編集できません。管理者に Code.gs の再デプロイを頼んでください'
-        : err.message;
+      msg.textContent = err.message;
     }
   });
 }

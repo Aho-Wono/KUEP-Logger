@@ -37,6 +37,15 @@ export async function api(action, payload = {}) {
 /** 失敗なら例外にする（重なりの警告などはそのまま返す） */
 export async function apiOk(action, payload) {
   const r = await api(action, payload);
-  if (!r.ok && !r.conflict) throw new Error(r.error || '失敗しました');
+  if (!r.ok && !r.conflict) throw new Error(explain(r.error));
   return r;
+}
+
+/** 受け口が古い（Code.gs を貼り直しても「新バージョン」でデプロイしていない）ときは、そうとわかる文にする */
+export function explain(error) {
+  if (/不明な操作です/.test(error || '')) {
+    return `受け口（GAS）が古い版のままです（${error}）。管理者は最新の Code.gs を貼り直し、` +
+      '「デプロイを管理」→ 鉛筆 →「バージョン: 新バージョン」でデプロイしてください';
+  }
+  return error || '失敗しました';
 }

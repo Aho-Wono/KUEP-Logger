@@ -12,6 +12,8 @@ const MAT_KEY = 'kuep.materials';
 const PRN_KEY = 'kuep.printers';
 let people = mergePeople([], localPeople());
 let serverMaterials = [];
+let hiddenMaterials = [];
+let hidden = null;
 let serverPrinters = null;   // 受け口が持つ 3DP の名前の一覧（読めるまでは null）
 
 // ---------------------------------------------------------------- 初期化
@@ -41,6 +43,10 @@ function init() {
     if ($('#printer').value === NEW) $('#printer-other').focus();
   });
   $('#start').addEventListener('input', updateEnd);
+  $('#start-now').addEventListener('click', () => {
+    $('#start').value = toLocalInput(new Date());
+    updateEnd();
+  });
   $('#minutes').addEventListener('input', updateEnd);
   $('#minutes').addEventListener('blur', () => {
     const m = parseMinutes($('#minutes').value);
@@ -93,7 +99,9 @@ async function loadPeople() {
     const r = await api('people');
     if (!r.ok) return;
     const org = currentOrg(), name = currentName();
-    people = mergePeople(r.orgs, localPeople());
+    hidden = r.hidden || null;
+    hiddenMaterials = hidden?.materials || [];
+    people = mergePeople(r.orgs, localPeople(), hidden);
     serverMaterials = r.materials || [];
     if (Array.isArray(r.printers) && r.printers.length) serverPrinters = r.printers;
     renderOrgs(org, name);
@@ -145,7 +153,9 @@ function currentName() {
 /** 決まった種類＋これまでに登録された種類＋この端末で入れた種類 */
 function materialList() {
   const list = [...CONFIG.MATERIALS];
-  for (const m of [...serverMaterials, ...store.get(MAT_KEY, [])]) if (m && !list.includes(m)) list.push(m);
+  for (const m of [...serverMaterials, ...store.get(MAT_KEY, [])]) {
+    if (m && !list.includes(m) && !hiddenMaterials.includes(m)) list.push(m);
+  }
   return list;
 }
 
@@ -409,7 +419,7 @@ async function send(rec, force) {
     msg.className = 'msg ok';
     toast('登録しました');
     resetAfterSubmit();
-    people = mergePeople([], localPeople());
+    people = mergePeople([], localPeople(), hidden);
     renderOrgs(rec.org, rec.name);
     renderMaterials('');
     renderPrinters(rec.printer);

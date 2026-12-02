@@ -4,8 +4,8 @@ import { store } from './util.js';
 const KEY = 'kuep.people';
 export const INDIVIDUAL = '-';
 
-/** {org: [name, ...]} 新しく使ったものほど前 */
-export function mergePeople(serverOrgs = [], local = {}) {
+/** {org: [name, ...]} 新しく使ったものほど前。hidden は管理者が消した団体・使用者（端末が覚えている分からも外す） */
+export function mergePeople(serverOrgs = [], local = {}, hidden = null) {
   const map = new Map();
   const add = (org, names) => {
     org = (org || INDIVIDUAL).trim() || INDIVIDUAL;
@@ -13,7 +13,12 @@ export function mergePeople(serverOrgs = [], local = {}) {
     const list = map.get(org);
     for (const n of names) if (n && !list.includes(n)) list.push(n);
   };
-  for (const [org, names] of Object.entries(local)) add(org, names);
+  const hOrgs = hidden?.orgs || [], hNames = hidden?.names || [];
+  for (const [org, names] of Object.entries(local)) {
+    const o = (org || INDIVIDUAL).trim() || INDIVIDUAL;
+    if (hOrgs.includes(o)) continue;
+    add(o, names.filter((n) => !hNames.includes(`${o}\u0000${n}`)));
+  }
   for (const o of serverOrgs) add(o.org, o.names || []);
   if (!map.has(INDIVIDUAL)) map.set(INDIVIDUAL, []);
   // 「-」（個人）は先頭、ほかは名前順

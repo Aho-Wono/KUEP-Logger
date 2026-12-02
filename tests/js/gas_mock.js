@@ -27,6 +27,7 @@
     getMaxRows() { return 1000; }
     getRange(r, c, nr, nc) { return new Range(this.name, r, c, nr, nc); }
     setFrozenRows() {}
+    deleteRow(r) { state.sheets[this.name].splice(r - 1, 1); }
   }
   const ss = {
     getId: () => 'ss-mock',

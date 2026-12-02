@@ -1,6 +1,6 @@
 // サイトの設定。GAS をデプロイしたら GAS_URL に「ウェブアプリの URL」（…/exec）を入れる
 export const CONFIG = {
-  VERSION: '0.5.0',
+  VERSION: '0.6.0',
   GAS_URL: 'https://script.google.com/macros/s/AKfycbzEC1dNjkJ4k3BoZTMJkJyAHXTEx6raGqvH2-7hXULXmWdmw59a_xfmHvkCYzdUfne5/exec',
   CALENDAR_EMBED: 'https://calendar.google.com/calendar/embed?src=4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com&ctz=Asia%2FTokyo',
   CALENDAR_ICS: 'https://calendar.google.com/calendar/ical/4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com/public/basic.ics',

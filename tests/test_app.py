@@ -215,3 +215,66 @@ def test_rename_printer_from_screen(app, base_url):
     page.wait_for_function("[...document.querySelectorAll('#printer option')].some(o => o.value === 'P1S 2号機（窓側）')")
     assert "P2S 3号機" not in page.locator("#printer option").all_inner_texts()
     assert page.errors == []
+
+
+def test_start_now_button(app, base_url):
+    page = app
+    page.fill("#start", "2020-01-01T00:00")
+    page.click("#start-now")
+    now = page.evaluate("() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }")
+    assert page.input_value("#start")[:13] == now[:13]       # 分の境目をまたいでも落ちないよう時まで比べる
+    assert page.inner_text("#end-text").startswith(page.evaluate("() => { const d = new Date(); return `${d.getMonth()+1}/${d.getDate()}`; }"))
+
+
+def test_admin_operations(app, base_url):
+    page = app
+    page.evaluate("""() => {
+      const mk = (name, org, h, extra = {}) => gasCall({action: 'create', force: true, record: {
+        name, org, printer: 'P1S 1号機', start: new Date(Date.UTC(2026, 11, 10, h)).toISOString(), printMinutes: 60, ...extra}});
+      mk('小野', 'ロボコン部', 1);
+      mk('田中', 'ロボコン部', 3, {filamentType: 'PLA-Silk'});
+      mk('試し', '-', 5);
+    }""")
+    # 端末が覚えている選択肢（後で管理者が消したら、ここからも消える）
+    page.evaluate("() => localStorage.setItem('kuep.people', JSON.stringify({'ロボコン部': ['田中', '小野'], '-': ['試し']}))")
+    page.goto(f"{base_url}/site/admin.html")
+    page.fill("#password", "secret-pw")
+    page.click("#login button")
+    page.wait_for_selector("#dash:not([hidden])")
+    page.wait_for_selector("#ch-people .chip")
+    page.on("dialog", lambda d: d.accept())
+
+    # 記録の削除
+    row = page.locator("#rows tr", has_text="試し")
+    row.locator("button[data-act=delete]").click()
+    page.wait_for_function("!document.querySelector('#rows').innerText.includes('試し')")
+    assert page.locator("#rows tr[data-id]").count() == 2
+
+    # 記録の編集
+    page.locator("#rows tr", has_text="小野").locator("button[data-act=edit]").click()
+    page.fill("#e-name", "小野（直した）")
+    page.fill("#e-minutes", "2h")
+    page.fill("#e-actual", "33")
+    page.select_option("#e-status", "done")
+    page.click("#edit-save")
+    page.wait_for_function("document.querySelector('#rows').innerText.includes('小野（直した）')")
+    ev = [e for e in page.evaluate("() => Object.values(__gasState().events)") if "小野（直した）" in e["title"]][0]
+    assert ev["title"].startswith("【完了】") and "33g" in ev["title"]
+    assert ev["end"] == "2026-12-10T03:00:00.000Z"      # 1 時 UTC から 2 時間
+
+    # 選択肢から消す: 使用者・団体・フィラメント
+    page.locator("#ch-people .chip", has_text="田中").locator("button").click()
+    page.wait_for_function("!document.querySelector('#ch-people').innerText.includes('田中')")
+    page.locator("#ch-materials .chip", has_text="PLA-Silk").locator("button").click()
+    page.wait_for_function("!document.querySelector('#ch-materials').innerText.includes('PLA-Silk')")
+    assert page.locator("#ch-people li[data-org='-'] .chip", has_text="試し").count() == 0   # 記録を消したので選択肢からも消える
+    page.screenshot(path=str(OUT / "admin_ops.png"), full_page=True)
+
+    # 登録画面: 端末が覚えている「田中」も出ない。記録は残っている
+    page.goto(f"{base_url}/site/index.html")
+    page.wait_for_function("document.querySelector('#org-select').options.length > 2")
+    page.select_option("#org-select", "ロボコン部")
+    names = page.locator("#name-select option").all_inner_texts()
+    assert "田中" not in names and "小野（直した）" in names
+    assert "PLA-Silk" not in page.locator("#material option").all_inner_texts()
+    assert page.errors == []

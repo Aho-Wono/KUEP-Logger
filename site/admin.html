@@ -83,9 +83,60 @@
             <tbody id="rows"></tbody>
           </table>
         </div>
+        <p class="hint">「編集」で内容を直せます（日時や 3DP を変えるとカレンダーも直ります）。「取消」は記録を残してカレンダーから消し、
+          「削除」は記録そのものとカレンダーの予定を消します（元に戻せません）。</p>
+      </section>
+
+      <section class="card">
+        <h2>選択肢の管理</h2>
+        <p class="hint">登録画面の選択肢から消します。過去の記録は消えません。同じ名前でもう一度登録されると、選択肢に戻ります。</p>
+        <div class="choices">
+          <div>
+            <h3>団体と使用者</h3>
+            <ul id="ch-people" class="ch-list"></ul>
+          </div>
+          <div>
+            <h3>フィラメントの種類 <small>（自由入力されたもの）</small></h3>
+            <ul id="ch-materials" class="ch-list"></ul>
+          </div>
+          <div>
+            <h3>3DP の名前</h3>
+            <ul id="ch-printers" class="ch-list"></ul>
+          </div>
+        </div>
+        <p id="ch-msg" class="msg"></p>
       </section>
     </div>
   </main>
+
+  <dialog id="dlg-edit">
+    <form method="dialog" id="edit-form">
+      <h3>記録を編集 <small id="edit-id" class="sub"></small></h3>
+      <div class="edit-grid">
+        <label class="field"><span>団体</span><input id="e-org" maxlength="60"></label>
+        <label class="field"><span>使用者</span><input id="e-name" maxlength="40"></label>
+        <label class="field"><span>連絡先</span><input id="e-contact" maxlength="100"></label>
+        <label class="field"><span>3DP</span><input id="e-printer" maxlength="40" list="e-printer-list"></label>
+        <label class="field"><span>開始日時</span><input id="e-start" type="datetime-local" step="60"></label>
+        <label class="field"><span>造形時間（例 3h46m）</span><input id="e-minutes"></label>
+        <label class="field"><span>状態</span>
+          <select id="e-status"><option value="reserved">予定</option><option value="done">完了</option>
+            <option value="failed">失敗</option><option value="cancelled">取消</option></select></label>
+        <label class="field"><span>フィラメント</span><input id="e-material" maxlength="30"></label>
+        <label class="field"><span>色</span><input id="e-color" maxlength="30"></label>
+        <label class="field"><span>予定 g</span><input id="e-grams" type="number" min="0" step="0.01"></label>
+        <label class="field"><span>実際 g</span><input id="e-actual" type="number" min="0" step="0.01"></label>
+        <label class="field"><span>長さ m</span><input id="e-meters" type="number" min="0" step="0.01"></label>
+        <label class="field wide"><span>備考</span><input id="e-note" maxlength="500"></label>
+      </div>
+      <datalist id="e-printer-list"></datalist>
+      <p id="edit-msg" class="msg"></p>
+      <div class="actions">
+        <button value="cancel" formnovalidate>やめる</button>
+        <button id="edit-save" type="button" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script type="module" src="js/admin.js"></script>
 </body>

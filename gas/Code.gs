@@ -9,6 +9,8 @@
  *   ADMIN_PASSWORD  管理ページのパスワード（必須。ソースには書かない）
  *   SPREADSHEET_ID  記録のスプレッドシート（setup() が作って書き込む）
  *   CALENDAR_ID     書き込むカレンダー（無ければ下の DEFAULT_CALENDAR_ID）
+ *   PRINTERS        3DP の名前の一覧（JSON。画面から編集すると作られる）
+ *   HIDDEN          管理者が選択肢から消した団体・使用者・フィラメントの種類（JSON。管理ページから操作すると作られる）
  */
 
 var DEFAULT_CALENDAR_ID = '4j9h5u08kqjfhe9faj31ui71i4@group.calendar.google.com';
@@ -83,6 +85,8 @@ function handle_(body) {
     case 'renamePrinter': return withLock_(function () { return renamePrinter_(body); });
     case 'removePrinter': return withLock_(function () { return removePrinter_(body); });
     case 'admin': return admin_(body);
+    case 'deleteRecord': return withLock_(function () { return deleteRecord_(body); });
+    case 'hideChoice': return withLock_(function () { return hideChoice_(body); });
     default: throw new Error('不明な操作です: ' + body.action);
   }
 }
@@ -104,6 +108,7 @@ function create_(body) {
   }
 
   addPrinter_(rec.printer);
+  unhide_(rec);
   var token = Utilities.getUuid();
   rec.tokenHash = hash_(token);
   rec.eventId = createEvent_(rec);
@@ -131,6 +136,7 @@ function update_(body) {
   } else {
     rec.eventId = createEvent_(rec);
   }
+  if (rec.status !== 'cancelled') addPrinter_(rec.printer);
   writeRow_(found.row, rec);
   return { ok: true, record: publicView_(rec) };
 }
@@ -156,12 +162,14 @@ function history_(body) {
 
 /** これまでに登録された団体と、その団体の使用者名（入力欄の選択肢に使う） */
 function people_() {
-  var map = {}, materials = {};
+  var map = {}, materials = {}, hidden = getHidden_();
   readAll_().forEach(function (r) {
     var mat = r.rec.filamentType;
-    if (mat && r.rec.status !== 'cancelled' && (materials[mat] || '') < r.rec.start) materials[mat] = r.rec.start;
+    if (mat && r.rec.status !== 'cancelled' && hidden.materials.indexOf(mat) < 0 &&
+      (materials[mat] || '') < r.rec.start) materials[mat] = r.rec.start;
     var org = r.rec.org || '-', name = r.rec.name;
     if (!name || r.rec.status === 'cancelled') return;   // 取消した登録（試しの登録など）は選択肢に出さない
+    if (hidden.orgs.indexOf(org) >= 0 || hidden.names.indexOf(personKey_(org, name)) >= 0) return;   // 管理者が消したもの
     if (!map[org]) map[org] = {};
     map[org][name] = (map[org][name] || '') < r.rec.start ? r.rec.start : map[org][name];
   });
@@ -170,7 +178,54 @@ function people_() {
     return { org: org, names: names };
   });
   var mats = Object.keys(materials).sort(function (a, b) { return materials[a] < materials[b] ? 1 : -1; });
-  return { ok: true, orgs: orgs, materials: mats, printers: getPrinters_() };
+  // hidden は各端末が覚えている選択肢からも消してもらうために返す
+  return { ok: true, orgs: orgs, materials: mats, printers: getPrinters_(), hidden: hidden };
+}
+
+// ---------------------------------------------------------------- 管理者が消した選択肢
+
+function personKey_(org, name) { return (org || '-') + '\u0000' + name; }
+
+function getHidden_() {
+  var h = {};
+  try { h = JSON.parse(PropertiesService.getScriptProperties().getProperty('HIDDEN') || '{}'); } catch (e) { h = {}; }
+  return { orgs: h.orgs || [], names: h.names || [], materials: h.materials || [] };
+}
+
+function setHidden_(h) {
+  PropertiesService.getScriptProperties().setProperty('HIDDEN', JSON.stringify(h));
+}
+
+/** 管理者: 団体（name なし）・使用者（org と name）・フィラメントの種類（material）を選択肢から消す。記録は消さない */
+function hideChoice_(body) {
+  checkAdmin_(body.password);
+  var h = getHidden_();
+  var add = function (list, v) { if (list.indexOf(v) < 0) list.push(v); };
+  if (body.material) add(h.materials, String(body.material));
+  else if (body.org && body.name) add(h.names, personKey_(String(body.org), String(body.name)));
+  else if (body.org) add(h.orgs, String(body.org));
+  else throw new Error('消すものが指定されていません');
+  setHidden_(h);
+  return people_();
+}
+
+/** 同じ団体・名前・種類でもう一度登録されたら、選択肢に戻す */
+function unhide_(rec) {
+  var h = getHidden_(), org = rec.org || '-';
+  var before = JSON.stringify(h);
+  h.orgs = h.orgs.filter(function (o) { return o !== org; });
+  h.names = h.names.filter(function (k) { return k !== personKey_(org, rec.name); });
+  h.materials = h.materials.filter(function (m) { return m !== rec.filamentType; });
+  if (JSON.stringify(h) !== before) setHidden_(h);
+}
+
+/** 管理者: 記録をスプレッドシートから消し、カレンダーの予定も消す */
+function deleteRecord_(body) {
+  checkAdmin_(body.password);
+  var found = findRow_(body.id);
+  deleteEvent_(found.rec.eventId);
+  getSheet_().deleteRow(found.row);
+  return { ok: true, id: found.rec.id };
 }
 
 // ---------------------------------------------------------------- 3DP の名前

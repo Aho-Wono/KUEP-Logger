@@ -135,3 +135,43 @@ def test_rename_and_remove_printer(gas):
     assert r["printers"] == ["P1S 1号機", "P1S 2号機（窓側）"]
     assert gas({"action": "people"})["printers"] == ["P1S 1号機", "P1S 2号機（窓側）"]
     assert len(gas({"action": "history"})["records"]) == 3
+
+
+def test_admin_delete_and_hide(gas):
+    a = gas({"action": "create", "record": REC})
+    b = gas({"action": "create", "record": {**REC, "name": "田中", "start": "2026-12-04T05:00:00.000Z", "filamentType": "PLA-Silk"}})
+    gas({"action": "create", "record": {**REC, "name": "鈴木", "org": "鳥人間", "start": "2026-12-05T05:00:00.000Z"}})
+    # パスワードが要る
+    assert "違います" in gas({"action": "deleteRecord", "id": a["id"], "password": "x"})["error"]
+    assert "違います" in gas({"action": "hideChoice", "org": "鳥人間", "password": "x"})["error"]
+    # 記録の削除: 行とカレンダーの予定が消える
+    n_events = len(gas.state()["events"])
+    assert gas({"action": "deleteRecord", "id": a["id"], "password": "secret-pw"})["ok"]
+    ids = [r["id"] for r in gas({"action": "history", "includeCancelled": True})["records"]]
+    assert a["id"] not in ids and b["id"] in ids
+    assert len(gas.state()["events"]) == n_events - 1
+    # 選択肢から消す（記録は残る）
+    r = gas({"action": "hideChoice", "org": "ロボコン部", "name": "田中", "password": "secret-pw"})
+    assert {"org": "ロボコン部", "names": ["田中"]} not in r["orgs"]
+    r = gas({"action": "hideChoice", "org": "鳥人間", "password": "secret-pw"})
+    assert [o["org"] for o in r["orgs"]] == []
+    r = gas({"action": "hideChoice", "material": "PLA-Silk", "password": "secret-pw"})
+    assert r["materials"] == ["PETG"]
+    assert r["hidden"]["orgs"] == ["鳥人間"] and r["hidden"]["materials"] == ["PLA-Silk"]
+    assert len(gas({"action": "history"})["records"]) == 2
+    # もう一度登録されたら戻る
+    gas({"action": "create", "record": {**REC, "name": "鈴木", "org": "鳥人間", "start": "2026-12-08T05:00:00.000Z", "filamentType": "PLA-Silk"}})
+    r = gas({"action": "people"})
+    assert {"org": "鳥人間", "names": ["鈴木"]} in r["orgs"] and "PLA-Silk" in r["materials"]
+
+
+def test_admin_edit_record(gas):
+    a = gas({"action": "create", "record": REC})
+    rec = {**REC, "name": "小野（直した）", "printer": "P1S 2号機", "start": "2026-12-03T06:00:00.000Z",
+           "printMinutes": 60, "end": "2026-12-03T07:00:00.000Z", "status": "done", "actualGrams": 80}
+    r = gas({"action": "update", "id": a["id"], "password": "secret-pw", "record": rec})
+    assert r["ok"] and r["record"]["printer"] == "P1S 2号機" and r["record"]["end"] == "2026-12-03T07:00:00.000Z"
+    ev = list(gas.state()["events"].values())[0]
+    assert ev["title"] == "【完了】[P1S 2号機] 小野（直した）（ロボコン部） PETG 80g"
+    assert ev["start"] == "2026-12-03T06:00:00.000Z" and ev["end"] == "2026-12-03T07:00:00.000Z"
+    assert "違います" in gas({"action": "update", "id": a["id"], "password": "x", "record": rec})["error"]

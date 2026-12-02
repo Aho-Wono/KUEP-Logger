@@ -1,8 +1,8 @@
 // 管理者用の利用分析（どこからもリンクしない。パスワードは GAS 側で照合する）
 import { CONFIG } from './config.js';
 import { api, apiOk } from './api.js';
-import { $, $$, esc, fmtDateTime, fmtTime, STATUS_LABEL, orgLabel, usedGrams, toast } from './util.js';
-import { formatMinutes } from './parse.js';
+import { $, $$, esc, fmtDateTime, fmtTime, STATUS_LABEL, orgLabel, usedGrams, toast, toLocalInput } from './util.js';
+import { formatMinutes, parseMinutes } from './parse.js';
 import { filterRecords, totals, byOrg, byPerson, byMaterial, byPrinter, monthly, toCsv } from './stats.js';
 
 const PW_KEY = 'kuep.adminPw';
@@ -22,12 +22,14 @@ function css(name) { return getComputedStyle(document.documentElement).getProper
 function init() {
   $('#version').textContent = `v${CONFIG.VERSION}`;
   $('#login').addEventListener('submit', (e) => { e.preventDefault(); login($('#password').value); });
-  $('#reload').addEventListener('click', () => login(password));
+  $('#reload').addEventListener('click', () => reload());
   $('#logout').addEventListener('click', () => {
     try { sessionStorage.removeItem(PW_KEY); } catch (e) { /* なし */ }
     location.reload();
   });
   $('#csv').addEventListener('click', downloadCsv);
+  $('#edit-save').addEventListener('click', saveEdit);
+  $$('#ch-people, #ch-materials, #ch-printers').forEach((el) => el.addEventListener('click', onChoice));
   $('#f-range').addEventListener('change', applyRange);
   $$('.filters input, .filters select, #f-cancelled').forEach((el) => el.addEventListener('input', render));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
@@ -50,6 +52,7 @@ async function login(pw) {
     $('#dash').hidden = false;
     fillFilters();
     render();
+    loadChoices();
   } catch (e) {
     msg.textContent = e.message;
     msg.className = 'msg error';
@@ -183,18 +186,152 @@ function renderRows() {
     <td class="num">${esc(r.grams)}</td><td class="num">${esc(r.actualGrams)}</td>
     <td class="num">${esc(formatMinutes(r.printMinutes))}</td>
     <td>${esc(r.note)}</td>
-    <td>${r.status !== 'cancelled' ? '<button class="danger" data-act="cancel">取消</button>' : ''}</td></tr>`).join('')
+    <td class="row-btns"><button data-act="edit">編集</button>${r.status !== 'cancelled' ? '<button class="danger" data-act="cancel">取消</button>' : ''}<button class="danger" data-act="delete">削除</button></td></tr>`).join('')
     || '<tr><td colspan="12" class="empty">記録がありません</td></tr>';
-  $$('#rows button[data-act=cancel]').forEach((b) => b.addEventListener('click', async (e) => {
-    const id = e.target.closest('tr').dataset.id;
-    if (!confirm('この記録を取消しますか？（カレンダーからも消えます）')) return;
-    try {
+  $$('#rows button[data-act]').forEach((b) => b.addEventListener('click', onRowAction));
+}
+
+async function onRowAction(e) {
+  const id = e.target.closest('tr').dataset.id;
+  const rec = all.find((r) => r.id === id);
+  const act = e.target.dataset.act;
+  if (act === 'edit') return openEdit(rec);
+  try {
+    if (act === 'cancel') {
+      if (!confirm('この記録を取消しますか？（記録は残り、カレンダーからは消えます）')) return;
       const res = await apiOk('cancel', { id, password });
       all = all.map((r) => (r.id === id ? { ...r, status: res.record.status } : r));
-      render();
       toast('取消しました');
-    } catch (err) { toast(err.message, 'error'); }
-  }));
+    } else if (act === 'delete') {
+      const what = `${fmtDateTime(rec.start, true)} ${rec.printer} ${rec.name}`;
+      if (!confirm(`この記録を削除しますか？\n${what}\n（スプレッドシートの行とカレンダーの予定を消します。元に戻せません）`)) return;
+      await apiOk('deleteRecord', { id, password });
+      all = all.filter((r) => r.id !== id);
+      toast('削除しました');
+    }
+    fillFilters();
+    render();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ---------------------------------------------------------------- 記録の編集
+
+let editing = null;
+function openEdit(r) {
+  editing = r;
+  $('#edit-id').textContent = `ID ${r.id}`;
+  const set = (id, v) => { $(id).value = v == null ? '' : v; };
+  set('#e-org', r.org); set('#e-name', r.name); set('#e-contact', r.contact); set('#e-printer', r.printer);
+  set('#e-start', toLocalInput(new Date(r.start)));
+  set('#e-minutes', formatMinutes(r.printMinutes !== '' && r.printMinutes != null
+    ? r.printMinutes : Math.round((new Date(r.end) - new Date(r.start)) / 60000)));
+  set('#e-status', r.status); set('#e-material', r.filamentType); set('#e-color', r.color);
+  set('#e-grams', r.grams); set('#e-actual', r.actualGrams); set('#e-meters', r.meters); set('#e-note', r.note);
+  $('#e-printer-list').innerHTML = choices.printers.map((p) => `<option value="${esc(p)}">`).join('');
+  $('#edit-msg').textContent = '';
+  $('#dlg-edit').showModal();
+}
+
+async function saveEdit() {
+  const msg = $('#edit-msg');
+  const fail = (t) => { msg.textContent = t; msg.className = 'msg error'; };
+  const minutes = parseMinutes($('#e-minutes').value);
+  const start = new Date($('#e-start').value);
+  if (isNaN(start)) return fail('開始日時が正しくありません');
+  if (minutes === '' || isNaN(minutes) || minutes <= 0) return fail('造形時間を入れてください（例 3h46m）');
+  const record = {
+    org: $('#e-org').value.trim() || '-', name: $('#e-name').value.trim(), contact: $('#e-contact').value.trim(),
+    printer: $('#e-printer').value.trim(), start: start.toISOString(), printMinutes: minutes,
+    end: new Date(start.getTime() + minutes * 60000).toISOString(), status: $('#e-status').value,
+    filamentType: $('#e-material').value.trim(), color: $('#e-color').value.trim(),
+    grams: $('#e-grams').value, actualGrams: $('#e-actual').value, meters: $('#e-meters').value,
+    note: $('#e-note').value.trim(),
+  };
+  msg.textContent = '保存中…';
+  msg.className = 'msg';
+  try {
+    await apiOk('update', { id: editing.id, password, record });
+    $('#dlg-edit').close();
+    toast('保存しました');
+    await reload();
+  } catch (err) {
+    fail(err.message);
+  }
+}
+
+// ---------------------------------------------------------------- 選択肢の管理
+
+let choices = { orgs: [], materials: [], printers: [] };
+
+async function loadChoices() {
+  try {
+    const r = await apiOk('people');
+    choices = { orgs: r.orgs || [], materials: r.materials || [], printers: r.printers || [] };
+  } catch (e) { /* 表だけでも使える */ }
+  renderChoices();
+}
+
+function renderChoices() {
+  $('#ch-people').innerHTML = choices.orgs.length ? choices.orgs.map((o) => `<li data-org="${esc(o.org)}">
+      <div class="ch-org"><b>${esc(orgLabel(o.org))}</b>
+        ${o.org !== '-' ? '<button type="button" class="danger" data-ch="org">団体ごと消す</button>' : ''}</div>
+      <div class="ch-names">${o.names.map((n) => `<span class="chip">${esc(n)}<button type="button" data-ch="name" data-name="${esc(n)}" title="消す">×</button></span>`).join('')}</div>
+    </li>`).join('') : '<li class="sub">まだありません</li>';
+  const custom = choices.materials.filter((m) => !CONFIG.MATERIALS.includes(m));
+  $('#ch-materials').innerHTML = custom.length
+    ? custom.map((m) => `<li><span class="chip">${esc(m)}<button type="button" data-ch="material" data-material="${esc(m)}" title="消す">×</button></span></li>`).join('')
+    : '<li class="sub">自由入力された種類はありません（決まった種類は config.js で変えます）</li>';
+  $('#ch-printers').innerHTML = choices.printers.map((p) => `<li data-printer="${esc(p)}" class="ch-printer">
+      <input value="${esc(p)}" maxlength="40" aria-label="3DP の名前">
+      <button type="button" data-ch="rename">名前を保存</button>
+      <button type="button" class="danger" data-ch="printer">削除</button></li>`).join('');
+}
+
+async function onChoice(e) {
+  const btn = e.target.closest('button[data-ch]');
+  if (!btn) return;
+  const kind = btn.dataset.ch;
+  const org = btn.closest('[data-org]')?.dataset.org;
+  const msg = $('#ch-msg');
+  const show = (t, ok) => { msg.textContent = t; msg.className = `msg ${ok ? 'ok' : 'error'}`; };
+  let label = '', call;
+  if (kind === 'org') {
+    label = `団体「${org}」とその使用者`;
+    call = () => apiOk('hideChoice', { password, org });
+  } else if (kind === 'name') {
+    label = `「${btn.dataset.name}」（${orgLabel(org)}）`;
+    call = () => apiOk('hideChoice', { password, org, name: btn.dataset.name });
+  } else if (kind === 'material') {
+    label = `フィラメント「${btn.dataset.material}」`;
+    call = () => apiOk('hideChoice', { password, material: btn.dataset.material });
+  } else {
+    const from = btn.closest('[data-printer]').dataset.printer;
+    if (kind === 'printer') {
+      label = `3DP「${from}」`;
+      call = () => apiOk('removePrinter', { name: from });
+    } else {
+      const to = btn.closest('li').querySelector('input').value.trim();
+      if (!to || to === from) return;
+      try {
+        const r = await apiOk('renamePrinter', { from, to });
+        show(`「${from}」を「${to}」に変えました（記録 ${r.changed} 件）`, true);
+        await reload();
+      } catch (err) { show(err.message, false); }
+      return;
+    }
+  }
+  if (!confirm(`${label}を選択肢から消しますか？（記録は消えません）`)) return;
+  try {
+    await call();
+    show(`${label}を選択肢から消しました`, true);
+    await loadChoices();
+  } catch (err) { show(err.message, false); }
+}
+
+async function reload() {
+  const r = await api('admin', { password });
+  if (r.ok) { all = r.records; fillFilters(); render(); }
+  await loadChoices();
 }
 
 function downloadCsv() {

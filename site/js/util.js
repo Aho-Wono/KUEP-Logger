@@ -64,3 +64,11 @@ export function usedGrams(r) {
 export function orgLabel(org) {
   return !org || org === '-' ? '-（個人）' : org;
 }
+
+/** ヘッダーの版の番号とカレンダーのリンク */
+export function initHeader(config) {
+  const v = document.getElementById('version');
+  if (v) v.textContent = `v${config.VERSION}`;
+  for (const a of document.querySelectorAll('.cal-link')) a.href = config.CALENDAR_EMBED;
+  for (const a of document.querySelectorAll('.ics-link')) a.href = config.CALENDAR_ICS;
+}

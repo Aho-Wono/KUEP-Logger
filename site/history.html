@@ -3,11 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KUEP 3DP Log</title>
-  <meta http-equiv="refresh" content="0; url=./">
-  <link rel="canonical" href="./">
+  <title>3DP 使用履歴</title>
+  <meta name="description" content="3D プリンターの使用記録の一覧">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
 </head>
-<body style="font-family:system-ui,sans-serif;padding:16px">
-  <p>使用履歴は<a href="./">登録ページ</a>にまとめました。</p>
+<body>
+  <header class="top">
+    <a class="brand" href="./">KUEP-3DP-Log-Collector</a>
+    <nav>
+      <a href="./">登録</a>
+      <a href="history.html" aria-current="page">使用履歴</a>
+    </nav>
+    <span class="cal-links">
+      <a class="cal-link" href="#" target="_blank" rel="noopener">Google カレンダーで見る</a>
+      <a class="ics-link" href="#" title="カレンダーアプリに登録する URL">iCal</a>
+    </span>
+    <span class="version" id="version"></span>
+  </header>
+
+  <main class="wide">
+    <div id="setup-banner" class="banner warn" hidden>受け口（GAS）の URL がまだ設定されていません。</div>
+
+    <section class="card">
+      <div class="hist-head">
+        <h2>使用履歴</h2>
+        <span id="summary" class="sub"></span>
+      </div>
+      <div class="filters">
+        <input id="f-q" type="search" placeholder="検索（名前・団体・連絡先・備考）">
+        <select id="f-org"><option value="">すべての団体</option></select>
+        <select id="f-printer"><option value="">すべての 3DP</option></select>
+        <label class="check"><input id="f-cancelled" type="checkbox"> 取消も表示</label>
+        <button id="reload" type="button" class="ghost" title="読み直す">↻</button>
+      </div>
+      <div class="table-wrap sheet">
+        <table>
+          <thead><tr>
+            <th>状態</th><th>日時</th><th class="num">時間</th><th>3DP</th><th>使用者</th><th>団体</th>
+            <th>連絡先</th><th>フィラメント</th><th>色</th><th class="num">使用量 g</th><th>備考</th><th></th>
+          </tr></thead>
+          <tbody id="rows"><tr><td colspan="12" class="empty">読み込み中…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="hint">「結果を記録」「取消」は、その予定を登録した端末にだけ出ます。</p>
+    </section>
+  </main>
+
+  <dialog id="dlg-done">
+    <form method="dialog">
+      <h3>使用結果を記録</h3>
+      <p id="done-target" class="sub"></p>
+      <label class="field"><span>結果</span>
+        <select id="done-status">
+          <option value="done">完了（うまく造形できた）</option>
+          <option value="failed">失敗（途中で止めた・失敗した）</option>
+        </select>
+      </label>
+      <label class="field"><span>実際に使った量 (g)</span>
+        <input id="done-grams" type="number" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <div class="actions">
+        <button value="cancel">やめる</button>
+        <button value="ok" class="primary">記録する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/history.js"></script>
 </body>
 </html>

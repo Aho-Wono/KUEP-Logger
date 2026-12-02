@@ -198,3 +198,37 @@ td button { white-space: nowrap; }
 }
 .reg .field.span2 { grid-column: span 2; }
 @media (max-width: 460px) { .reg .field.span2 { grid-column: 1 / -1; } }
+
+/* 0.3.0: 登録はスクロールなしの 3 列（使用者情報・時刻情報・3DP 情報）＋備考 */
+.reg-card { padding: 14px 16px; }
+.reg-top { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; margin-bottom: 12px; }
+.reg-top .kind { margin: 0; align-items: center; }
+.drop.slim {
+  flex: 1 1 360px; flex-direction: row; justify-content: flex-start; gap: 10px;
+  min-height: 46px; padding: 6px 12px; text-align: left; font-size: 13px; border-width: 1.5px;
+}
+.drop.slim img { max-height: 34px; max-width: 80px; border-radius: 4px; flex: none; }
+.drop.slim .ocr-status, .drop.slim .ocr-result { margin: 0; padding: 3px 8px; }
+.drop.slim .ocr-status progress { width: 90px; }
+.cols {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+}
+.col { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.col + .col { border-left: 1px solid var(--line); }
+.col h3 {
+  margin: 0 -14px 2px; padding: 7px 14px; font-size: 13.5px;
+  background: var(--accent-soft); color: var(--accent); border-bottom: 1px solid var(--line);
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.readout {
+  display: block; padding: 7px 9px; border-radius: 7px; background: var(--bg);
+  border: 1px dashed var(--line); min-height: 38px; font-variant-numeric: tabular-nums;
+}
+.note-field { margin-top: 12px; }
+.note-field textarea { resize: vertical; min-height: 44px; }
+.reg-card .actions { margin-top: 12px; }
+@media (max-width: 860px) {
+  .cols { grid-template-columns: 1fr; }
+  .col + .col { border-left: 0; border-top: 1px solid var(--line); }
+}

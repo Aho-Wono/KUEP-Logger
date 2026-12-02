@@ -1,31 +1,26 @@
-// 登録と使用履歴（1 画面）
+// 登録画面（スクロールなしの 1 画面: 使用者情報・時刻情報・3DP 情報の 3 列＋備考）
 import { CONFIG } from './config.js';
 import { api, apiOk, apiReady } from './api.js';
-import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, STATUS_LABEL, orgLabel, usedGrams } from './util.js';
+import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, orgLabel, initHeader } from './util.js';
 import { formatMinutes, parseMinutes } from './parse.js';
 import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson } from './people.js';
-import { filterRecords, totals } from './stats.js';
+import { addMine } from './mine.js';
 
 const NEW = '__new__';
-const MINE_KEY = 'kuep.mine';
 const MAT_KEY = 'kuep.materials';
 const PRN_KEY = 'kuep.printers';
 let people = mergePeople([], localPeople());
 let serverMaterials = [];
 let serverPrinters = [];
-let records = [];
 
 // ---------------------------------------------------------------- 初期化
 
 function init() {
-  $('#version').textContent = `v${CONFIG.VERSION}`;
-  $('#cal-link').href = CONFIG.CALENDAR_EMBED;
-  $('#ics-link').href = CONFIG.CALENDAR_ICS;
+  initHeader(CONFIG);
   $('#setup-banner').hidden = apiReady();
 
   renderPrinters(store.get('kuep.lastPrinter', CONFIG.PRINTERS[0]));
   renderMaterials();
-  fillSelect($('#f-org'), [['', 'すべての団体']]);
 
   const start = new Date();
   start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);
@@ -53,12 +48,10 @@ function init() {
   $$('input[name=kind]').forEach((r) => r.addEventListener('change', onKind));
   $('#form').addEventListener('submit', onSubmit);
   $$('[data-ocr]').forEach((el) => el.addEventListener('input', () => el.classList.remove('from-ocr')));
-  $$('#f-q, #f-org, #f-cancelled').forEach((el) => el.addEventListener('input', renderHistory));
-  $('#reload').addEventListener('click', loadAll);
 
   setupScreenshot();
   updateEnd();
-  loadAll();
+  loadPeople();
 }
 
 function fillSelect(sel, items, value) {
@@ -66,17 +59,10 @@ function fillSelect(sel, items, value) {
   if (value != null && items.some(([v]) => v === value)) sel.value = value;
 }
 
-async function loadAll() {
-  if (!apiReady()) {
-    $('#rows').innerHTML = '<tr><td colspan="12" class="empty">受け口が未設定のため、履歴を読めません</td></tr>';
-    return;
-  }
-  await Promise.all([loadPeople(), loadHistory()]);
-}
-
 // ---------------------------------------------------------------- 団体と使用者
 
 async function loadPeople() {
+  if (!apiReady()) return;
   try {
     const r = await api('people');
     if (!r.ok) return;
@@ -179,11 +165,13 @@ function updateEnd() {
   const start = new Date($('#start').value);
   const m = parseMinutes($('#minutes').value);
   const out = $('#end-text');
-  if (isNaN(start) || m === '' || isNaN(m)) {
-    out.textContent = isNaN(m) ? '書き方が読めません（例 3h46m / 226 / 3:46）' : '空欄なら 1 時間で登録';
+  if (isNaN(start)) { out.textContent = '-'; return; }
+  if (isNaN(m)) { out.textContent = '造形時間の書き方が読めません（例 3h46m）'; return; }
+  if (m === '') {
+    out.textContent = `${fmtDateTime(new Date(start.getTime() + 3600000).toISOString())}（空欄なので 1 時間）`;
     return;
   }
-  out.textContent = `終了 ${fmtDateTime(new Date(start.getTime() + m * 60000).toISOString())}`;
+  out.textContent = fmtDateTime(new Date(start.getTime() + m * 60000).toISOString());
 }
 
 function onKind() {
@@ -218,6 +206,7 @@ async function handleImage(blob) {
   prev.src = URL.createObjectURL(blob);
   prev.hidden = false;
   $('#drop-text').hidden = true;
+  $('#drop').classList.add('has-shot');
   const st = $('#ocr-status'), bar = $('#ocr-progress'), msg = $('#ocr-msg');
   st.hidden = false;
   $('#ocr-result').hidden = true;
@@ -334,7 +323,7 @@ async function send(rec, force) {
     rememberMaterial(rec.filamentType);
     rememberPrinter(rec.printer);
     addMine(r.id, r.token);
-    msg.textContent = '登録しました。カレンダーに入りました。';
+    msg.innerHTML = '登録しました。カレンダーに入りました。 <a href="history.html">使用履歴を見る</a>';
     msg.className = 'msg ok';
     toast('登録しました');
     resetAfterSubmit();
@@ -342,7 +331,7 @@ async function send(rec, force) {
     renderOrgs(rec.org, rec.name);
     renderMaterials('');
     renderPrinters(rec.printer);
-    await loadAll();
+    loadPeople();
   } catch (e2) {
     msg.textContent = e2.message;
     msg.className = 'msg error';
@@ -357,6 +346,7 @@ function resetAfterSubmit() {
   $$('.from-ocr').forEach((el) => el.classList.remove('from-ocr'));
   $('#shot-preview').hidden = true;
   $('#drop-text').hidden = false;
+  $('#drop').classList.remove('has-shot');
   $('#ocr-result').hidden = true;
   updateEnd();
 }
@@ -369,94 +359,6 @@ function askConflict(list) {
     dlg.addEventListener('close', () => resolve(dlg.returnValue === 'force'), { once: true });
     dlg.showModal();
   });
-}
-
-// ---------------------------------------------------------------- 使用履歴
-
-/** この端末で登録した記録の {id: token} */
-function mineTokens() {
-  const v = store.get(MINE_KEY, []);
-  // 0.1.0 では [{id, token, record}] の配列で持っていた
-  const out = {};
-  for (const x of Array.isArray(v) ? v : []) if (x && x.id && x.token) out[x.id] = x.token;
-  return out;
-}
-
-function addMine(id, token) {
-  const list = store.get(MINE_KEY, []).filter((x) => x && x.id !== id);
-  list.unshift({ id, token });
-  store.set(MINE_KEY, list.slice(0, 100));
-}
-
-async function loadHistory() {
-  try {
-    const r = await apiOk('history', { includeCancelled: true });
-    records = r.records;
-  } catch (e) {
-    $('#rows').innerHTML = `<tr><td colspan="12" class="empty">${esc(e.message)}</td></tr>`;
-    return;
-  }
-  const orgs = [...new Set(records.map((r) => r.org || '-'))].sort((a, b) => a.localeCompare(b, 'ja'));
-  const keep = $('#f-org').value;
-  fillSelect($('#f-org'), [['', 'すべての団体'], ...orgs.map((o) => [o, orgLabel(o)])], keep);
-  renderHistory();
-}
-
-function renderHistory() {
-  const list = filterRecords(records, {
-    org: $('#f-org').value, q: $('#f-q').value, includeCancelled: $('#f-cancelled').checked,
-  });
-  const t = totals(list);
-  $('#summary').textContent = `${t.count} 件 / ${t.grams.toLocaleString('ja-JP', { maximumFractionDigits: 2 })} g / ${formatMinutes(t.minutes) || '0m'}`;
-  const tokens = mineTokens();
-  $('#rows').innerHTML = list.length ? list.map((r) => {
-    const mine = tokens[r.id];
-    const g = usedGrams(r);
-    const acts = !mine || r.status === 'cancelled' ? '' : `<span class="row-actions">
-        <button type="button" data-act="done">結果を記録</button>
-        <button type="button" data-act="cancel" class="danger">取消</button></span>`;
-    return `<tr class="st-${esc(r.status)}${mine ? ' mine' : ''}" data-id="${esc(r.id)}">
-      <td><span class="badge st-${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td>
-      <td>${esc(fmtDateTime(r.start, true))}〜${esc(fmtTime(r.end))}</td>
-      <td class="num">${esc(formatMinutes(r.printMinutes))}</td>
-      <td>${esc(String(r.printer).replace(/^Bambu\s*Lab\s*/i, ''))}</td>
-      <td>${esc(r.name)}</td>
-      <td>${esc(orgLabel(r.org))}</td>
-      <td>${esc(r.contact)}</td>
-      <td>${esc(r.filamentType)}</td>
-      <td>${esc(r.color)}</td>
-      <td class="num">${g ? esc(g) : ''}${r.actualGrams !== '' && r.actualGrams != null ? '<small>（実）</small>' : ''}</td>
-      <td class="note">${esc(r.note)}</td>
-      <td>${acts}</td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="12" class="empty">該当する記録はありません</td></tr>';
-  $$('#rows button').forEach((b) => b.addEventListener('click', onRowAction));
-}
-
-async function onRowAction(e) {
-  const id = e.target.closest('tr').dataset.id;
-  const token = mineTokens()[id];
-  const rec = records.find((r) => r.id === id);
-  try {
-    if (e.target.dataset.act === 'cancel') {
-      if (!confirm('この予定を取消しますか？（カレンダーからも消えます）')) return;
-      await apiOk('cancel', { id, token });
-      toast('取消しました');
-    } else {
-      const dlg = $('#dlg-done');
-      $('#done-target').textContent = `${fmtDateTime(rec.start)} ${rec.printer} ${rec.name}`;
-      $('#done-grams').value = rec.actualGrams !== '' && rec.actualGrams != null ? rec.actualGrams : rec.grams ?? '';
-      $('#done-status').value = rec.status === 'failed' ? 'failed' : 'done';
-      dlg.showModal();
-      const ok = await new Promise((res) => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true }));
-      if (!ok) return;
-      await apiOk('update', { id, token, record: { status: $('#done-status').value, actualGrams: $('#done-grams').value } });
-      toast('記録しました');
-    }
-    await loadHistory();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
 }
 
 init();

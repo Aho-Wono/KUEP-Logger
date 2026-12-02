@@ -3,7 +3,8 @@
 3D プリンターの使用予定と使用記録を、ブラウザから登録するためのサイトです。
 登録すると共有の Google カレンダーに予定が入り、Google スプレッドシートに記録が残ります。
 
-- 登録と使用履歴: https://aho-wono.github.io/KUEP-3DP-Log-Collector/ （1 画面。使用履歴はだれでも見られる）
+- 登録: https://aho-wono.github.io/KUEP-3DP-Log-Collector/
+- 使用履歴（だれでも見られる）: https://aho-wono.github.io/KUEP-3DP-Log-Collector/history.html
 - 利用分析（管理者だけ。パスワードが要る）: `admin.html`（どこからもリンクしていません）
 - カレンダー: [Google カレンダー](https://calendar.google.com/calendar/embed?src=4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com&ctz=Asia%2FTokyo)
   / [iCal](https://calendar.google.com/calendar/ical/4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com/public/basic.ics)
@@ -17,7 +18,7 @@
    フィラメントの種類は選択式で、「その他」に入れた種類は次から選択肢に出ます。
    使う 3DP（P1S 1号機・P1S 2号機・P2S 3号機）も選択式で、「自由入力」した名前は次から選択肢に出ます。
 3. 開始日時を確かめて登録します。同じプリンターで時間が重なると警告が出ます。
-4. 登録した内容は同じ画面の下の「使用履歴」の表に出ます。使い終わったら、自分が登録した行の「結果を記録」で
+4. 登録した内容は「使用履歴」タブの表に出ます。使い終わったら、自分が登録した行の「結果を記録」で
    実際の使用量と完了・失敗を入れます。予定の取消もここからできます（カレンダーからも消えます）。
    これらのボタンは、登録した端末にだけ出ます。
 
@@ -77,7 +78,7 @@ uv run python -m http.server 8000   # → http://localhost:8000/site/
 ```
 
 - `tests/test_gas.py` は `gas/Code.gs` を、Google のサービスの偽物（`tests/js/gas_mock.js`）と一緒にブラウザの中で動かして確かめます。
-- `tests/test_app.py` は画面の通し（スクショの読み取り→登録→履歴の表→重なりの警告→結果の記録→取消→管理ページ）です。
+- `tests/test_app.py` は画面の通し（スクショの読み取り→登録（1280×720 でスクロールしないことも確認）→使用履歴の表→重なりの警告→結果の記録→取消→管理ページ）です。
 - 版を上げるときは `CHANGELOG.md` の先頭・`pyproject.toml`・`site/js/config.js` の `VERSION` をそろえます（`tests/test_version.py`）。
 
 main に push すると GitHub Actions が検査してから `site/` を GitHub Pages に置きます。

@@ -11,9 +11,13 @@
 <body>
   <header class="top">
     <a class="brand" href="./">KUEP-3DP-Log-Collector</a>
+    <nav>
+      <a href="./" aria-current="page">登録</a>
+      <a href="history.html">使用履歴</a>
+    </nav>
     <span class="cal-links">
-      <a id="cal-link" href="#" target="_blank" rel="noopener">Google カレンダーで見る</a>
-      <a id="ics-link" href="#" title="カレンダーアプリに登録する URL">iCal</a>
+      <a class="cal-link" href="#" target="_blank" rel="noopener">Google カレンダーで見る</a>
+      <a class="ics-link" href="#" title="カレンダーアプリに登録する URL">iCal</a>
     </span>
     <span class="version" id="version"></span>
   </header>
@@ -23,58 +27,66 @@
       受け口（Google Apps Script）の URL がまだ設定されていないため、登録はできません。管理者は README の手順で設定してください。
     </div>
 
-    <form id="form" class="card" novalidate>
-      <h2>登録</h2>
-      <div class="reg">
-        <div class="shot">
-          <label id="drop" class="drop" tabindex="0">
-            <input id="shot-file" type="file" accept="image/*" hidden>
-            <span id="drop-text">スライス結果のスクショを<br>ドロップ / クリック / Ctrl+V<br><small>種類・使用量・時間を読み取ります</small></span>
-            <img id="shot-preview" alt="" hidden>
-          </label>
-          <div id="ocr-status" class="ocr-status" hidden>
-            <progress id="ocr-progress" max="1" value="0"></progress>
-            <span id="ocr-msg"></span>
-          </div>
-          <div id="ocr-result" class="ocr-result" hidden></div>
-        </div>
+    <form id="form" class="card reg-card" novalidate>
+      <div class="reg-top">
+        <fieldset class="kind">
+          <label><input type="radio" name="kind" value="plan" checked> これから使う（予定）</label>
+          <label><input type="radio" name="kind" value="log"> 使い終わった（記録だけ）</label>
+        </fieldset>
+        <label id="drop" class="drop slim" tabindex="0">
+          <input id="shot-file" type="file" accept="image/*" hidden>
+          <img id="shot-preview" alt="" hidden>
+          <span id="drop-text">スライス結果のスクショを ドロップ / クリック / Ctrl+V → 3DP 情報を読み取り</span>
+          <span id="ocr-status" class="ocr-status" hidden><progress id="ocr-progress" max="1" value="0"></progress><span id="ocr-msg"></span></span>
+          <span id="ocr-result" class="ocr-result" hidden></span>
+        </label>
+      </div>
 
-        <div class="reg-fields">
-          <fieldset class="kind">
-            <label><input type="radio" name="kind" value="plan" checked> これから使う（予定）</label>
-            <label><input type="radio" name="kind" value="log"> 使い終わった（記録だけ）</label>
-          </fieldset>
-          <div class="grid">
+      <div class="cols">
+        <section class="col">
+          <h3>使用者情報</h3>
+          <label class="field">
+            <span>団体 <em>必須</em></span>
+            <select id="org-select"></select>
+            <input id="org-new" type="text" maxlength="60" placeholder="新しい団体名" hidden>
+          </label>
+          <label class="field">
+            <span>使用者 <em>必須</em></span>
+            <select id="name-select"></select>
+            <input id="name-new" type="text" maxlength="40" placeholder="名前" hidden>
+          </label>
+          <label class="field">
+            <span>連絡先</span>
+            <input id="contact" type="text" maxlength="100" placeholder="メールや Slack 名など">
+          </label>
+        </section>
+
+        <section class="col">
+          <h3>時刻情報</h3>
+          <label class="field">
+            <span>開始日時 <em>必須</em></span>
+            <input id="start" type="datetime-local" step="300" required>
+          </label>
+          <label class="field">
+            <span>造形時間 <small>（準備込み）</small></span>
+            <input id="minutes" type="text" placeholder="例 3h46m" data-ocr="printMinutes">
+          </label>
+          <div class="field">
+            <span>終了日時</span>
+            <output id="end-text" class="readout"></output>
+          </div>
+        </section>
+
+        <section class="col">
+          <h3>3DP 情報</h3>
+          <label class="field">
+            <span>使う 3DP <em>必須</em></span>
+            <select id="printer"></select>
+            <input id="printer-other" type="text" maxlength="40" placeholder="3DP の名前を入力" hidden>
+          </label>
+          <div class="pair">
             <label class="field">
-              <span>団体 <em>必須</em></span>
-              <select id="org-select"></select>
-              <input id="org-new" type="text" maxlength="60" placeholder="新しい団体名" hidden>
-            </label>
-            <label class="field">
-              <span>使用者 <em>必須</em></span>
-              <select id="name-select"></select>
-              <input id="name-new" type="text" maxlength="40" placeholder="名前" hidden>
-            </label>
-            <label class="field">
-              <span>連絡先</span>
-              <input id="contact" type="text" maxlength="100" placeholder="メールや Slack 名など">
-            </label>
-            <label class="field">
-              <span>使う 3DP <em>必須</em></span>
-              <select id="printer"></select>
-              <input id="printer-other" type="text" maxlength="40" placeholder="3DP の名前を入力" hidden>
-            </label>
-            <label class="field">
-              <span>開始日時 <em>必須</em></span>
-              <input id="start" type="datetime-local" step="300" required>
-            </label>
-            <label class="field">
-              <span>造形時間 <small>（準備込み）</small></span>
-              <input id="minutes" type="text" placeholder="例 3h46m" data-ocr="printMinutes">
-              <small id="end-text" class="sub"></small>
-            </label>
-            <label class="field">
-              <span>フィラメントの種類</span>
+              <span>フィラメント</span>
               <select id="material" data-ocr="filamentType"></select>
               <input id="material-other" type="text" maxlength="30" placeholder="種類を入力" hidden>
             </label>
@@ -82,6 +94,8 @@
               <span>色</span>
               <input id="color" type="text" maxlength="30" placeholder="例 黒">
             </label>
+          </div>
+          <div class="pair">
             <label class="field">
               <span>使用量 (g)</span>
               <input id="grams" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 87.91" data-ocr="grams">
@@ -90,71 +104,30 @@
               <span>長さ (m)</span>
               <input id="meters" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 28.78" data-ocr="meters">
             </label>
-            <label class="field span2">
-              <span>備考</span>
-              <input id="note" type="text" maxlength="500">
-            </label>
           </div>
-          <div class="actions">
-            <button id="submit" type="submit" class="primary">登録してカレンダーに入れる</button>
-            <span id="form-msg" class="msg"></span>
-          </div>
-        </div>
+        </section>
+      </div>
+
+      <label class="field note-field">
+        <span>備考</span>
+        <textarea id="note" maxlength="500" rows="2"></textarea>
+      </label>
+
+      <div class="actions">
+        <button id="submit" type="submit" class="primary">登録してカレンダーに入れる</button>
+        <span id="form-msg" class="msg"></span>
       </div>
     </form>
-
-    <section class="card">
-      <div class="hist-head">
-        <h2>使用履歴</h2>
-        <span id="summary" class="sub"></span>
-      </div>
-      <div class="filters">
-        <input id="f-q" type="search" placeholder="検索（名前・団体・連絡先・備考）">
-        <select id="f-org"></select>
-        <label class="check"><input id="f-cancelled" type="checkbox"> 取消も表示</label>
-        <button id="reload" type="button" class="ghost" title="読み直す">↻</button>
-      </div>
-      <div class="table-wrap sheet">
-        <table>
-          <thead><tr>
-            <th>状態</th><th>日時</th><th class="num">時間</th><th>3DP</th><th>使用者</th><th>団体</th>
-            <th>連絡先</th><th>フィラメント</th><th>色</th><th class="num">使用量 g</th><th>備考</th><th></th>
-          </tr></thead>
-          <tbody id="rows"><tr><td colspan="12" class="empty">読み込み中…</td></tr></tbody>
-        </table>
-      </div>
-      <p class="hint">「結果を記録」「取消」は、その予定を登録した端末にだけ出ます。</p>
-    </section>
   </main>
 
   <dialog id="dlg-conflict">
     <form method="dialog">
-      <h3>同じプリンターに重なる予定があります</h3>
+      <h3>同じ 3DP に重なる予定があります</h3>
       <ul id="conflict-list"></ul>
       <p>時間をずらすか、相手と調整してください。</p>
       <div class="actions">
         <button value="cancel">戻って直す</button>
         <button value="force" class="danger">それでも登録する</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="dlg-done">
-    <form method="dialog">
-      <h3>使用結果を記録</h3>
-      <p id="done-target" class="sub"></p>
-      <label class="field"><span>結果</span>
-        <select id="done-status">
-          <option value="done">完了（うまく造形できた）</option>
-          <option value="failed">失敗（途中で止めた・失敗した）</option>
-        </select>
-      </label>
-      <label class="field"><span>実際に使った量 (g)</span>
-        <input id="done-grams" type="number" min="0" step="0.01" inputmode="decimal">
-      </label>
-      <div class="actions">
-        <button value="cancel">やめる</button>
-        <button value="ok" class="primary">記録する</button>
       </div>
     </form>
   </dialog>

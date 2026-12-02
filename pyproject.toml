@@ -1,0 +1,17 @@
+[project]
+name = "kuep-3dp-log-collector"
+version = "0.1.0"
+description = "3D プリンターの使用予定・使用記録を Google カレンダーとスプレッドシートに残す（ブラウザで動く）"
+requires-python = ">=3.12"
+# サイトは HTML と JavaScript だけ。ここに書くのは手元と CI の検査用
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "playwright==1.65.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["ocr: 実際の画像を文字認識する（CDN から Tesseract を読むのでネット接続が要る）"]

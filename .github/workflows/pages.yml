@@ -1,0 +1,42 @@
+# main に push すると、検査してから site/ を GitHub Pages に置く
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3     # この action は v10 のような短い版名を出していない
+      - name: 検査用のブラウザ
+        run: uv run --frozen playwright install --with-deps chromium
+      - name: 検査
+        # 文字認識の検査は CDN から Tesseract.js を読む
+        run: uv run --frozen pytest -q
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

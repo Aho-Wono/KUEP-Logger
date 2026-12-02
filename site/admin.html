@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>3DP 利用分析</title>
+  <meta name="description" content="管理者用: 団体別・人別の 3D プリンター利用分析">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./">KUEP-3DP-Log-Collector</a>
+    <nav><a href="admin.html" aria-current="page">利用分析（管理者）</a></nav>
+    <span class="version" id="version"></span>
+  </header>
+
+  <main class="wide">
+    <section class="card" id="login-card">
+      <h2>管理者ログイン</h2>
+      <form id="login" class="actions">
+        <input id="password" type="password" autocomplete="current-password" placeholder="管理パスワード" style="max-width:280px">
+        <button class="primary">開く</button>
+        <span id="login-msg" class="msg"></span>
+      </form>
+    </section>
+
+    <div id="dash" hidden>
+      <section class="card">
+        <div class="filters">
+          <label class="field"><span>から</span><input id="f-from" type="date"></label>
+          <label class="field"><span>まで</span><input id="f-to" type="date"></label>
+          <label class="field"><span>期間</span>
+            <select id="f-range">
+              <option value="">すべて</option>
+              <option value="month">今月</option>
+              <option value="30">直近 30 日</option>
+              <option value="fy">今年度（4月〜）</option>
+            </select></label>
+          <label class="field"><span>団体</span><select id="f-org"></select></label>
+          <label class="field"><span>プリンター</span><select id="f-printer"></select></label>
+          <button id="reload" type="button">再読み込み</button>
+          <button id="csv" type="button">CSV を保存</button>
+          <button id="logout" type="button" class="ghost">ログアウト</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="summary" id="summary"></div>
+        <div class="charts">
+          <div><h3>団体別の使用量 (g)</h3><div class="chart-box"><canvas id="c-org"></canvas></div></div>
+          <div><h3>人別の使用量 (g) 上位 15</h3><div class="chart-box"><canvas id="c-person"></canvas></div></div>
+          <div><h3>月別の使用量 (g)・団体別</h3><div class="chart-box"><canvas id="c-month"></canvas></div></div>
+          <div><h3>フィラメント別の使用量 (g)</h3><div class="chart-box"><canvas id="c-material"></canvas></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>団体別</h2>
+        <div class="table-wrap"><table id="t-org"></table></div>
+      </section>
+      <section class="card">
+        <h2>人別</h2>
+        <div class="table-wrap"><table id="t-person"></table></div>
+      </section>
+      <section class="card">
+        <h2>フィラメント別・プリンター別</h2>
+        <div class="charts">
+          <div class="table-wrap"><table id="t-material"></table></div>
+          <div class="table-wrap"><table id="t-printer"></table></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>すべての記録</h2>
+        <label><input id="f-cancelled" type="checkbox"> 取消も表示</label>
+        <div class="table-wrap" style="max-height:600px;margin-top:8px">
+          <table>
+            <thead><tr><th>状態</th><th>日時</th><th>使用者</th><th>団体</th><th>連絡先</th><th>プリンター</th>
+              <th>フィラメント</th><th class="num">予定 g</th><th class="num">実際 g</th><th class="num">時間</th>
+              <th>データ名</th><th>用途</th><th>メモ</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

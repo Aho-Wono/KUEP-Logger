@@ -104,6 +104,12 @@ def test_full_flow(app, base_url):
 
 
 def test_without_gas_url_shows_banner(page, base_url):
+    # config.js の GAS_URL を空にして配る
+    def empty_url(route):
+        body = route.fetch().text()
+        body = __import__("re").sub(r"GAS_URL: '[^']*'", "GAS_URL: ''", body)
+        route.fulfill(body=body, content_type="text/javascript")
+    page.route("**/site/js/config.js", empty_url)
     page.goto(f"{base_url}/site/index.html")
     assert page.locator("#setup-banner").is_visible()
     assert page.errors == []

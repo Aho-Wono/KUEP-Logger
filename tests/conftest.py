@@ -37,6 +37,8 @@ def browser():
 @pytest.fixture
 def page(browser):
     ctx = browser.new_context(locale="ja-JP", timezone_id="Asia/Tokyo")
+    # 検査から本番の受け口（GAS）に書き込まないよう止めておく
+    ctx.route("https://script.google.com/**", lambda route: route.abort())
     pg = ctx.new_page()
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

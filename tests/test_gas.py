@@ -4,7 +4,7 @@ import pytest
 REC = {
     "name": "小野", "org": "ロボコン部", "contact": "ono@example.com", "printer": "Bambu Lab P1S",
     "start": "2026-12-03T05:00:00.000Z", "printMinutes": 226, "filamentType": "PETG",
-    "filamentBrand": "Generic", "grams": 87.91, "meters": 28.78, "fileName": "Swerve", "note": "秘密のメモ",
+    "color": "黒", "grams": 87.91, "meters": 28.78, "note": "部品の試作",
 }
 
 
@@ -24,14 +24,16 @@ def test_create_writes_sheet_and_calendar(gas):
     r = gas({"action": "create", "record": REC})
     assert r["ok"], r
     assert r["token"] and r["id"]
-    assert "contact" not in r["record"] and "note" not in r["record"]
+    # 連絡先と備考は公開、トークンの照合用の値と予定 ID は出さない
+    assert r["record"]["contact"] == "ono@example.com" and r["record"]["note"] == "部品の試作"
+    assert "tokenHash" not in r["record"] and "eventId" not in r["record"]
     st = gas.state()
     rows = st["sheets"]["records"]
     assert rows[0][0] == "id" and len(rows) == 2
     ev = list(st["events"].values())[0]
     assert ev["title"] == "[P1S] 小野（ロボコン部） PETG 87.91g"
     assert ev["end"] == "2026-12-03T08:46:00.000Z"
-    assert "Generic PETG" in ev["description"]
+    assert "フィラメント: PETG 黒" in ev["description"] and "備考: 部品の試作" in ev["description"]
 
 
 def test_individual_org_title(gas):
@@ -68,12 +70,14 @@ def test_update_cancel_need_token(gas):
 
 def test_people(gas):
     gas({"action": "create", "record": REC})
-    gas({"action": "create", "record": {**REC, "name": "田中", "start": "2026-12-04T05:00:00.000Z"}})
+    gas({"action": "create", "record": {**REC, "name": "田中", "start": "2026-12-04T05:00:00.000Z", "filamentType": "PLA-Silk"}})
     gas({"action": "create", "record": {**REC, "name": "個人さん", "org": "-", "start": "2026-12-05T05:00:00.000Z"}})
     t = gas({"action": "create", "record": {**REC, "name": "試し", "org": "-", "start": "2026-12-06T05:00:00.000Z"}})
     gas({"action": "cancel", "id": t["id"], "token": t["token"]})
     r = gas({"action": "people"})
     assert r["orgs"] == [{"org": "-", "names": ["個人さん"]}, {"org": "ロボコン部", "names": ["田中", "小野"]}]
+    # 登録されたフィラメントの種類（新しい順、重複なし）
+    assert r["materials"] == ["PETG", "PLA-Silk"]
 
 
 def test_admin_password(gas):

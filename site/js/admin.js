@@ -179,12 +179,12 @@ function renderRows() {
     <td><span class="badge st-${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td>
     <td>${esc(fmtDateTime(r.start, true))}〜${esc(fmtTime(r.end))}</td>
     <td>${esc(r.name)}</td><td>${esc(orgLabel(r.org))}</td><td>${esc(r.contact)}</td><td>${esc(r.printer)}</td>
-    <td>${esc([r.filamentBrand, r.filamentType, r.color].filter(Boolean).join(' '))}</td>
+    <td>${esc([r.filamentType, r.color].filter(Boolean).join(' '))}</td>
     <td class="num">${esc(r.grams)}</td><td class="num">${esc(r.actualGrams)}</td>
     <td class="num">${esc(formatMinutes(r.printMinutes))}</td>
-    <td>${esc(r.fileName)}</td><td>${esc(r.purpose)}</td><td>${esc(r.note)}</td>
+    <td>${esc(r.note)}</td>
     <td>${r.status !== 'cancelled' ? '<button class="danger" data-act="cancel">取消</button>' : ''}</td></tr>`).join('')
-    || '<tr><td colspan="14" class="empty">記録がありません</td></tr>';
+    || '<tr><td colspan="12" class="empty">記録がありません</td></tr>';
   $$('#rows button[data-act=cancel]').forEach((b) => b.addEventListener('click', async (e) => {
     const id = e.target.closest('tr').dataset.id;
     if (!confirm('この記録を取消しますか？（カレンダーからも消えます）')) return;
@@ -201,9 +201,8 @@ function downloadCsv() {
   const cols = [
     ['id', 'ID'], ['status', '状態'], [(r) => fmtDateTime(r.start, true), '開始'], [(r) => fmtDateTime(r.end, true), '終了'],
     ['name', '使用者'], ['org', '団体'], ['contact', '連絡先'], ['printer', 'プリンター'],
-    ['filamentType', '種類'], ['filamentBrand', '銘柄'], ['color', '色'], ['grams', '予定 g'], ['actualGrams', '実際 g'],
-    ['meters', '長さ m'], ['printMinutes', '造形時間（分）'], ['nozzle', 'ノズル'], ['fileName', 'データ名'],
-    ['purpose', '用途'], ['note', 'メモ'], ['createdAt', '登録日時'],
+    ['filamentType', '種類'], ['color', '色'], ['grams', '予定 g'], ['actualGrams', '実際 g'],
+    ['meters', '長さ m'], ['printMinutes', '造形時間（分）'], ['note', '備考'], ['createdAt', '登録日時'],
   ];
   const blob = new Blob([toCsv(current(true), cols)], { type: 'text/csv' });
   const a = document.createElement('a');

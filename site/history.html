@@ -3,57 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3DP 使用履歴</title>
-  <meta name="description" content="3D プリンターの使用記録の一覧">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css">
+  <title>KUEP 3DP Log</title>
+  <meta http-equiv="refresh" content="0; url=./">
+  <link rel="canonical" href="./">
 </head>
-<body>
-  <header class="top">
-    <a class="brand" href="./">KUEP-3DP-Log-Collector</a>
-    <nav>
-      <a href="./">登録</a>
-      <a href="history.html" aria-current="page">使用履歴</a>
-      <a id="nav-calendar" href="#" target="_blank" rel="noopener">カレンダー</a>
-    </nav>
-    <span class="version" id="version"></span>
-  </header>
-
-  <main class="wide">
-    <div id="setup-banner" class="banner warn" hidden>受け口（GAS）の URL がまだ設定されていません。</div>
-
-    <section class="card">
-      <h2>使用履歴</h2>
-      <div class="filters">
-        <label class="field"><span>から</span><input id="f-from" type="date"></label>
-        <label class="field"><span>まで</span><input id="f-to" type="date"></label>
-        <label class="field"><span>団体</span><select id="f-org"></select></label>
-        <label class="field"><span>使用者・データ名</span><input id="f-q" type="search" placeholder="検索"></label>
-        <label class="field"><span>プリンター</span><select id="f-printer"></select></label>
-        <label><input id="f-cancelled" type="checkbox"> 取消も表示</label>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="summary" id="summary"></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr>
-            <th>状態</th><th>日時</th><th class="num">時間</th><th>プリンター</th><th>使用者</th><th>団体</th>
-            <th>フィラメント</th><th class="num">使用量</th><th>データ名</th><th>用途</th>
-          </tr></thead>
-          <tbody id="rows"><tr><td colspan="10" class="empty">読み込み中…</td></tr></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>カレンダー</h2>
-      <p class="hint">予定は共有の Google カレンダーにも入っています。
-        <a id="ics-link" href="#">iCal (ics) の URL</a> を自分のカレンダーアプリに登録すると見られます。</p>
-      <iframe id="cal-frame" title="3D プリンターの予定" style="border:0;width:100%;height:600px" loading="lazy"></iframe>
-    </section>
-  </main>
-  <script type="module" src="js/history.js"></script>
+<body style="font-family:system-ui,sans-serif;padding:16px">
+  <p>使用履歴は<a href="./">登録ページ</a>にまとめました。</p>
 </body>
 </html>

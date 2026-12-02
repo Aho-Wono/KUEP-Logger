@@ -168,3 +168,33 @@ tr.st-cancelled td { color: var(--sub); text-decoration: line-through; }
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; margin: 0 4px 0 0; vertical-align: middle; }
 td button { white-space: nowrap; }
 [hidden] { display: none !important; }
+
+/* 0.2.0: 1 画面 */
+.cal-links { display: flex; gap: 12px; font-size: 13.5px; }
+.reg { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+.reg .drop { min-height: 150px; font-size: 13px; }
+.reg .drop img { max-height: 180px; }
+.reg .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+.reg .actions { margin-top: 12px; }
+.hist-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.hist-head h2 { margin-bottom: 8px; }
+.filters input[type="search"] { flex: 1 1 220px; width: auto; }
+.filters select { flex: 0 1 200px; width: auto; }
+.filters .check { white-space: nowrap; font-size: 13.5px; }
+.filters { margin-bottom: 10px; align-items: center; }
+.sheet { max-height: 70vh; border: 1px solid var(--line); border-radius: 8px; }
+.sheet table { font-size: 13px; }
+.sheet th, .sheet td { border-right: 1px solid var(--line); padding: 4px 8px; }
+.sheet th:last-child, .sheet td:last-child { border-right: 0; }
+.sheet tbody tr:nth-child(even) { background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.sheet tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.sheet td.note { white-space: normal; min-width: 160px; max-width: 320px; }
+.sheet .row-actions button { padding: 1px 8px; font-size: 12px; }
+.sheet + .hint { margin: 8px 0 0; }
+@media (max-width: 720px) {
+  .reg { grid-template-columns: 1fr; }
+  .reg .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .reg .drop { min-height: 90px; }
+}
+.reg .field.span2 { grid-column: span 2; }
+@media (max-width: 460px) { .reg .field.span2 { grid-column: 1 / -1; } }

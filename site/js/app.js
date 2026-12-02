@@ -1,23 +1,29 @@
-// 登録画面
+// 登録と使用履歴（1 画面）
 import { CONFIG } from './config.js';
 import { api, apiOk, apiReady } from './api.js';
-import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, STATUS_LABEL, orgLabel } from './util.js';
+import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, STATUS_LABEL, orgLabel, usedGrams } from './util.js';
 import { formatMinutes, parseMinutes } from './parse.js';
 import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson } from './people.js';
+import { filterRecords, totals } from './stats.js';
 
 const NEW = '__new__';
 const MINE_KEY = 'kuep.mine';
+const MAT_KEY = 'kuep.materials';
 let people = mergePeople([], localPeople());
+let serverMaterials = [];
+let records = [];
 
 // ---------------------------------------------------------------- 初期化
 
 function init() {
   $('#version').textContent = `v${CONFIG.VERSION}`;
-  $('#nav-calendar').href = CONFIG.CALENDAR_EMBED;
+  $('#cal-link').href = CONFIG.CALENDAR_EMBED;
+  $('#ics-link').href = CONFIG.CALENDAR_ICS;
   $('#setup-banner').hidden = apiReady();
 
   fillSelect($('#printer'), CONFIG.PRINTERS.map((p) => [p, p]).concat([['その他', 'その他']]));
-  fillSelect($('#material'), [['', '（選択）'], ...CONFIG.MATERIALS.map((m) => [m, m]), [NEW, 'その他（入力）']]);
+  renderMaterials();
+  fillSelect($('#f-org'), [['', 'すべての団体']]);
 
   const start = new Date();
   start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);
@@ -30,6 +36,7 @@ function init() {
   $('#name-select').addEventListener('change', toggleNew);
   $('#material').addEventListener('change', () => {
     $('#material-other').hidden = $('#material').value !== NEW;
+    if ($('#material').value === NEW) $('#material-other').focus();
   });
   $('#start').addEventListener('input', updateEnd);
   $('#minutes').addEventListener('input', updateEnd);
@@ -40,11 +47,12 @@ function init() {
   $$('input[name=kind]').forEach((r) => r.addEventListener('change', onKind));
   $('#form').addEventListener('submit', onSubmit);
   $$('[data-ocr]').forEach((el) => el.addEventListener('input', () => el.classList.remove('from-ocr')));
+  $$('#f-q, #f-org, #f-cancelled').forEach((el) => el.addEventListener('input', renderHistory));
+  $('#reload').addEventListener('click', loadAll);
 
   setupScreenshot();
-  renderMine();
   updateEnd();
-  loadPeople();
+  loadAll();
 }
 
 function fillSelect(sel, items, value) {
@@ -52,16 +60,25 @@ function fillSelect(sel, items, value) {
   if (value != null && items.some(([v]) => v === value)) sel.value = value;
 }
 
+async function loadAll() {
+  if (!apiReady()) {
+    $('#rows').innerHTML = '<tr><td colspan="12" class="empty">受け口が未設定のため、履歴を読めません</td></tr>';
+    return;
+  }
+  await Promise.all([loadPeople(), loadHistory()]);
+}
+
 // ---------------------------------------------------------------- 団体と使用者
 
 async function loadPeople() {
-  if (!apiReady()) return;
   try {
     const r = await api('people');
     if (!r.ok) return;
     const org = currentOrg(), name = currentName();
     people = mergePeople(r.orgs, localPeople());
+    serverMaterials = r.materials || [];
     renderOrgs(org, name);
+    renderMaterials();
   } catch (e) {
     // 選択肢が取れなくても登録はできる
   }
@@ -88,11 +105,9 @@ function renderNames(name) {
 function toggleNew() {
   const orgNew = $('#org-select').value === NEW;
   $('#org-new').hidden = !orgNew;
-  const nameNew = $('#name-select').value === NEW;
-  $('#name-new').hidden = !nameNew;
+  $('#name-new').hidden = !(orgNew || $('#name-select').value === NEW);
   // 新しい団体なら名前も新しく入れるしかないので、選択欄を隠す
   $('#name-select').hidden = orgNew || $('#name-select').options.length === 1;
-  if (orgNew) $('#name-new').hidden = false;
 }
 
 function currentOrg() {
@@ -101,9 +116,28 @@ function currentOrg() {
 }
 
 function currentName() {
-  const orgNew = $('#org-select').value === NEW;
   const v = $('#name-select').value;
-  return orgNew || v === NEW ? $('#name-new').value.trim() : v;
+  return $('#org-select').value === NEW || v === NEW ? $('#name-new').value.trim() : v;
+}
+
+// ---------------------------------------------------------------- フィラメントの種類
+
+/** 決まった種類＋これまでに登録された種類＋この端末で入れた種類 */
+function materialList() {
+  const list = [...CONFIG.MATERIALS];
+  for (const m of [...serverMaterials, ...store.get(MAT_KEY, [])]) if (m && !list.includes(m)) list.push(m);
+  return list;
+}
+
+function renderMaterials(value) {
+  const sel = $('#material');
+  const cur = value ?? sel.value;
+  fillSelect(sel, [['', '（選択）'], ...materialList().map((m) => [m, m]), [NEW, 'その他（入力）']], cur);
+}
+
+function rememberMaterial(m) {
+  if (!m || CONFIG.MATERIALS.includes(m)) return;
+  store.set(MAT_KEY, [m, ...store.get(MAT_KEY, []).filter((x) => x !== m)].slice(0, 30));
 }
 
 // ---------------------------------------------------------------- 時間
@@ -113,11 +147,10 @@ function updateEnd() {
   const m = parseMinutes($('#minutes').value);
   const out = $('#end-text');
   if (isNaN(start) || m === '' || isNaN(m)) {
-    out.textContent = isNaN(m) ? '時間の書き方が読めません（例 3h46m / 226 / 3:46）' : '空欄なら 1 時間で登録します';
+    out.textContent = isNaN(m) ? '書き方が読めません（例 3h46m / 226 / 3:46）' : '空欄なら 1 時間で登録';
     return;
   }
-  const end = new Date(start.getTime() + m * 60000);
-  out.textContent = `終了 ${fmtDateTime(end.toISOString())}`;
+  out.textContent = `終了 ${fmtDateTime(new Date(start.getTime() + m * 60000).toISOString())}`;
 }
 
 function onKind() {
@@ -151,7 +184,7 @@ async function handleImage(blob) {
   const prev = $('#shot-preview');
   prev.src = URL.createObjectURL(blob);
   prev.hidden = false;
-  $('#drop-text').textContent = '別の画像に替えるには、もう一度入れてください';
+  $('#drop-text').hidden = true;
   const st = $('#ocr-status'), bar = $('#ocr-progress'), msg = $('#ocr-msg');
   st.hidden = false;
   $('#ocr-result').hidden = true;
@@ -171,43 +204,30 @@ async function handleImage(blob) {
 }
 
 /** 読めた値を欄に入れ、色で示す */
-export function applyOcr(v) {
+function applyOcr(v) {
   const got = [];
   const set = (sel, value, label) => {
-    if (value == null || value === '') return;
     const el = $(sel);
     el.value = value;
     el.classList.add('from-ocr');
     got.push(label);
   };
-  if (v.printMinutes != null) set('#minutes', formatMinutes(v.printMinutes), `造形時間 ${formatMinutes(v.printMinutes)}`);
+  if (v.printMinutes != null) set('#minutes', formatMinutes(v.printMinutes), formatMinutes(v.printMinutes));
   if (v.grams != null) set('#grams', v.grams, `${v.grams} g`);
   if (v.meters != null) set('#meters', v.meters, `${v.meters} m`);
-  if (v.nozzle != null) set('#nozzle', v.nozzle, `ノズル ${v.nozzle}`);
-  if (v.filamentBrand) set('#brand', v.filamentBrand, v.filamentBrand);
-  if (v.fileName) set('#fileName', v.fileName, v.fileName);
   if (v.filamentType) {
-    const sel = $('#material');
-    if ([...sel.options].some((o) => o.value === v.filamentType)) {
-      sel.value = v.filamentType;
-      $('#material-other').hidden = true;
-      sel.classList.add('from-ocr');
-    } else {
-      sel.value = NEW;
-      $('#material-other').hidden = false;
-      $('#material-other').value = v.filamentType;
-      $('#material-other').classList.add('from-ocr');
+    if (!materialList().includes(v.filamentType)) {
+      $('#material').insertAdjacentHTML('beforeend', `<option value="${esc(v.filamentType)}">${esc(v.filamentType)}</option>`);
     }
-    got.push(v.filamentType);
+    $('#material-other').hidden = true;
+    set('#material', v.filamentType, v.filamentType);
   }
   if (v.printer) {
     const sel = $('#printer');
     if (![...sel.options].some((o) => o.value === v.printer)) {
       sel.insertAdjacentHTML('afterbegin', `<option value="${esc(v.printer)}">${esc(v.printer)}</option>`);
     }
-    sel.value = v.printer;
-    sel.classList.add('from-ocr');
-    got.push(v.printer);
+    set('#printer', v.printer, v.printer);
   }
   updateEnd();
   const box = $('#ocr-result');
@@ -233,13 +253,9 @@ function collect() {
     start: isNaN(startD) ? '' : startD.toISOString(),
     printMinutes: minutes === '' || isNaN(minutes) ? '' : minutes,
     filamentType: material,
-    filamentBrand: $('#brand').value.trim(),
     color: $('#color').value.trim(),
     grams: $('#grams').value,
     meters: $('#meters').value,
-    nozzle: $('#nozzle').value,
-    fileName: $('#fileName').value.trim(),
-    purpose: $('#purpose').value.trim(),
     note: $('#note').value.trim(),
   };
 }
@@ -249,6 +265,7 @@ function check(rec) {
   if (!rec.name) return '使用者の名前を入れてください';
   if (!rec.start) return '開始日時を入れてください';
   if (isNaN(parseMinutes($('#minutes').value))) return '造形時間の書き方が読めません（例 3h46m）';
+  if ($('#material').value === NEW && !rec.filamentType) return 'フィラメントの種類を入力してください';
   return '';
 }
 
@@ -271,19 +288,20 @@ async function send(rec, force) {
     const r = await apiOk('create', { record: rec, force });
     if (r.conflict) {
       msg.textContent = '';
-      const ok = await askConflict(r.conflict);
-      if (ok) return send(rec, true);
+      if (await askConflict(r.conflict)) return send(rec, true);
       return;
     }
     rememberPerson(rec.org, rec.name);
-    addMine({ id: r.id, token: r.token, record: r.record });
+    rememberMaterial(rec.filamentType);
+    addMine(r.id, r.token);
     msg.textContent = '登録しました。カレンダーに入りました。';
     msg.className = 'msg ok';
     toast('登録しました');
     resetAfterSubmit();
     people = mergePeople([], localPeople());
-    loadPeople();
     renderOrgs(rec.org, rec.name);
+    renderMaterials('');
+    await loadAll();
   } catch (e2) {
     msg.textContent = e2.message;
     msg.className = 'msg error';
@@ -293,15 +311,12 @@ async function send(rec, force) {
 }
 
 function resetAfterSubmit() {
-  for (const id of ['minutes', 'brand', 'color', 'grams', 'meters', 'fileName', 'purpose', 'note', 'material-other']) {
-    $(`#${id}`).value = '';
-  }
-  $('#material').value = '';
+  for (const id of ['minutes', 'color', 'grams', 'meters', 'note', 'material-other']) $(`#${id}`).value = '';
   $('#material-other').hidden = true;
   $$('.from-ocr').forEach((el) => el.classList.remove('from-ocr'));
   $('#shot-preview').hidden = true;
+  $('#drop-text').hidden = false;
   $('#ocr-result').hidden = true;
-  $('#drop-text').textContent = 'ここに画像をドロップ / クリックして選択 / Ctrl+V で貼り付け';
   updateEnd();
 }
 
@@ -315,72 +330,89 @@ function askConflict(list) {
   });
 }
 
-// ---------------------------------------------------------------- この端末の登録
+// ---------------------------------------------------------------- 使用履歴
 
-function mine() { return store.get(MINE_KEY, []); }
-
-function addMine(item) {
-  const list = mine().filter((x) => x.id !== item.id);
-  list.unshift(item);
-  store.set(MINE_KEY, list.slice(0, 30));
-  renderMine();
+/** この端末で登録した記録の {id: token} */
+function mineTokens() {
+  const v = store.get(MINE_KEY, []);
+  // 0.1.0 では [{id, token, record}] の配列で持っていた
+  const out = {};
+  for (const x of Array.isArray(v) ? v : []) if (x && x.id && x.token) out[x.id] = x.token;
+  return out;
 }
 
-function updateMine(id, record) {
-  store.set(MINE_KEY, mine().map((x) => (x.id === id ? { ...x, record } : x)));
-  renderMine();
+function addMine(id, token) {
+  const list = store.get(MINE_KEY, []).filter((x) => x && x.id !== id);
+  list.unshift({ id, token });
+  store.set(MINE_KEY, list.slice(0, 100));
 }
 
-function renderMine() {
-  const list = mine();
-  $('#mine-card').hidden = list.length === 0;
-  $('#mine').innerHTML = list.map(({ id, record: r }) => {
-    const g = r.actualGrams !== '' && r.actualGrams != null ? `${r.actualGrams} g（実際）` : r.grams !== '' ? `${r.grams} g` : '';
-    const active = r.status === 'reserved' || (r.status === 'done' && r.kind === 'log');
-    return `<li class="st-${esc(r.status)}" data-id="${esc(id)}">
-      <div><span class="badge">${esc(STATUS_LABEL[r.status] || r.status)}</span>
-        ${esc(fmtDateTime(r.start))}〜${esc(fmtTime(r.end))} ${esc(r.printer)}
-        <span class="sub">${esc(r.name)} / ${esc([r.filamentType, g].filter(Boolean).join(' '))}</span></div>
-      <div class="row-actions">
-        ${r.status !== 'cancelled' ? '<button data-act="done">結果を記録</button>' : ''}
-        ${active ? '<button data-act="cancel" class="danger">取消</button>' : ''}
-        <button data-act="forget" class="ghost" title="この一覧から消す（記録は消えない）">×</button>
-      </div></li>`;
-  }).join('');
-  $$('#mine button').forEach((b) => b.addEventListener('click', onMineAction));
-}
-
-async function onMineAction(e) {
-  const li = e.target.closest('li');
-  const id = li.dataset.id;
-  const item = mine().find((x) => x.id === id);
-  const act = e.target.dataset.act;
-  if (act === 'forget') {
-    store.set(MINE_KEY, mine().filter((x) => x.id !== id));
-    return renderMine();
-  }
+async function loadHistory() {
   try {
-    if (act === 'cancel') {
+    const r = await apiOk('history', { includeCancelled: true });
+    records = r.records;
+  } catch (e) {
+    $('#rows').innerHTML = `<tr><td colspan="12" class="empty">${esc(e.message)}</td></tr>`;
+    return;
+  }
+  const orgs = [...new Set(records.map((r) => r.org || '-'))].sort((a, b) => a.localeCompare(b, 'ja'));
+  const keep = $('#f-org').value;
+  fillSelect($('#f-org'), [['', 'すべての団体'], ...orgs.map((o) => [o, orgLabel(o)])], keep);
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = filterRecords(records, {
+    org: $('#f-org').value, q: $('#f-q').value, includeCancelled: $('#f-cancelled').checked,
+  });
+  const t = totals(list);
+  $('#summary').textContent = `${t.count} 件 / ${t.grams.toLocaleString('ja-JP', { maximumFractionDigits: 2 })} g / ${formatMinutes(t.minutes) || '0m'}`;
+  const tokens = mineTokens();
+  $('#rows').innerHTML = list.length ? list.map((r) => {
+    const mine = tokens[r.id];
+    const g = usedGrams(r);
+    const acts = !mine || r.status === 'cancelled' ? '' : `<span class="row-actions">
+        <button type="button" data-act="done">結果を記録</button>
+        <button type="button" data-act="cancel" class="danger">取消</button></span>`;
+    return `<tr class="st-${esc(r.status)}${mine ? ' mine' : ''}" data-id="${esc(r.id)}">
+      <td><span class="badge st-${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td>
+      <td>${esc(fmtDateTime(r.start, true))}〜${esc(fmtTime(r.end))}</td>
+      <td class="num">${esc(formatMinutes(r.printMinutes))}</td>
+      <td>${esc(String(r.printer).replace(/^Bambu\s*Lab\s*/i, ''))}</td>
+      <td>${esc(r.name)}</td>
+      <td>${esc(orgLabel(r.org))}</td>
+      <td>${esc(r.contact)}</td>
+      <td>${esc(r.filamentType)}</td>
+      <td>${esc(r.color)}</td>
+      <td class="num">${g ? esc(g) : ''}${r.actualGrams !== '' && r.actualGrams != null ? '<small>（実）</small>' : ''}</td>
+      <td class="note">${esc(r.note)}</td>
+      <td>${acts}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="12" class="empty">該当する記録はありません</td></tr>';
+  $$('#rows button').forEach((b) => b.addEventListener('click', onRowAction));
+}
+
+async function onRowAction(e) {
+  const id = e.target.closest('tr').dataset.id;
+  const token = mineTokens()[id];
+  const rec = records.find((r) => r.id === id);
+  try {
+    if (e.target.dataset.act === 'cancel') {
       if (!confirm('この予定を取消しますか？（カレンダーからも消えます）')) return;
-      const r = await apiOk('cancel', { id, token: item.token });
-      updateMine(id, r.record);
+      await apiOk('cancel', { id, token });
       toast('取消しました');
-    } else if (act === 'done') {
+    } else {
       const dlg = $('#dlg-done');
-      $('#done-target').textContent = `${fmtDateTime(item.record.start)} ${item.record.printer}`;
-      $('#done-grams').value = item.record.actualGrams !== '' && item.record.actualGrams != null
-        ? item.record.actualGrams : item.record.grams ?? '';
-      $('#done-status').value = item.record.status === 'failed' ? 'failed' : 'done';
+      $('#done-target').textContent = `${fmtDateTime(rec.start)} ${rec.printer} ${rec.name}`;
+      $('#done-grams').value = rec.actualGrams !== '' && rec.actualGrams != null ? rec.actualGrams : rec.grams ?? '';
+      $('#done-status').value = rec.status === 'failed' ? 'failed' : 'done';
       dlg.showModal();
       const ok = await new Promise((res) => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true }));
       if (!ok) return;
-      const r = await apiOk('update', {
-        id, token: item.token,
-        record: { status: $('#done-status').value, actualGrams: $('#done-grams').value },
-      });
-      updateMine(id, r.record);
+      await apiOk('update', { id, token, record: { status: $('#done-status').value, actualGrams: $('#done-grams').value } });
       toast('記録しました');
     }
+    await loadHistory();
   } catch (err) {
     toast(err.message, 'error');
   }

@@ -19,10 +19,11 @@ var HEADERS = [
   'filamentType', 'filamentBrand', 'color', 'grams', 'meters', 'actualGrams',
   'nozzle', 'fileName', 'purpose', 'note', 'eventId', 'tokenHash'
 ];
-// 公開の履歴に出す項目（連絡先・メモ・トークンなどは出さない）
+// 公開の履歴に出す項目（トークンや予定 ID は出さない）。
+// filamentBrand・nozzle・fileName・purpose の列は 0.1.0 の名残で、今は使っていない（既存シートの列をずらさないため残す）
 var PUBLIC_FIELDS = [
-  'id', 'createdAt', 'status', 'kind', 'name', 'org', 'printer', 'start', 'end', 'printMinutes',
-  'filamentType', 'filamentBrand', 'color', 'grams', 'meters', 'actualGrams', 'nozzle', 'fileName', 'purpose'
+  'id', 'createdAt', 'status', 'kind', 'name', 'org', 'contact', 'printer', 'start', 'end', 'printMinutes',
+  'filamentType', 'color', 'grams', 'meters', 'actualGrams', 'note'
 ];
 var NUMBER_FIELDS = ['printMinutes', 'grams', 'meters', 'actualGrams', 'nozzle'];
 var STATUSES = ['reserved', 'done', 'failed', 'cancelled'];
@@ -150,8 +151,10 @@ function history_(body) {
 
 /** これまでに登録された団体と、その団体の使用者名（入力欄の選択肢に使う） */
 function people_() {
-  var map = {};
+  var map = {}, materials = {};
   readAll_().forEach(function (r) {
+    var mat = r.rec.filamentType;
+    if (mat && r.rec.status !== 'cancelled' && (materials[mat] || '') < r.rec.start) materials[mat] = r.rec.start;
     var org = r.rec.org || '-', name = r.rec.name;
     if (!name || r.rec.status === 'cancelled') return;   // 取消した登録（試しの登録など）は選択肢に出さない
     if (!map[org]) map[org] = {};
@@ -161,7 +164,8 @@ function people_() {
     var names = Object.keys(map[org]).sort(function (a, b) { return map[org][a] < map[org][b] ? 1 : -1; });
     return { org: org, names: names };
   });
-  return { ok: true, orgs: orgs };
+  var mats = Object.keys(materials).sort(function (a, b) { return materials[a] < materials[b] ? 1 : -1; });
+  return { ok: true, orgs: orgs, materials: mats };
 }
 
 function admin_(body) {
@@ -275,13 +279,13 @@ function eventDescription_(rec) {
   var lines = [
     '使用者: ' + rec.name,
     '団体: ' + (rec.org === '-' ? '-（個人）' : rec.org),
-    'プリンター: ' + rec.printer + (rec.nozzle !== '' ? '（ノズル ' + rec.nozzle + ' mm）' : ''),
-    'フィラメント: ' + [rec.filamentBrand, rec.filamentType, rec.color].filter(String).join(' '),
+    '連絡先: ' + (rec.contact || '-'),
+    'プリンター: ' + rec.printer,
+    'フィラメント: ' + ([rec.filamentType, rec.color].filter(String).join(' ') || '-'),
     '使用量（予定）: ' + (rec.grams !== '' ? rec.grams + ' g' : '-') + (rec.meters !== '' ? ' / ' + rec.meters + ' m' : ''),
     '使用量（実際）: ' + (rec.actualGrams !== '' ? rec.actualGrams + ' g' : '-'),
     '造形時間: ' + (rec.printMinutes !== '' ? Math.floor(rec.printMinutes / 60) + 'h' + (rec.printMinutes % 60) + 'm' : '-'),
-    'データ: ' + (rec.fileName || '-'),
-    '用途: ' + (rec.purpose || '-'),
+    '備考: ' + (rec.note || '-'),
     '状態: ' + (STATUS_LABEL[rec.status] || rec.status),
     '記録ID: ' + rec.id,
     '',

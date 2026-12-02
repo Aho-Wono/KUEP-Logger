@@ -16,7 +16,7 @@ export function filterRecords(list, f = {}) {
     if (f.org && (r.org || '-') !== f.org) return false;
     if (f.printer && r.printer !== f.printer) return false;
     if (f.status && r.status !== f.status) return false;
-    if (q && ![r.name, r.fileName, r.purpose, r.org].some((v) => String(v || '').toLowerCase().includes(q))) return false;
+    if (q && ![r.name, r.org, r.contact, r.note].some((v) => String(v || '').toLowerCase().includes(q))) return false;
     return true;
   });
 }

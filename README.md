@@ -3,8 +3,7 @@
 3D プリンターの使用予定と使用記録を、ブラウザから登録するためのサイトです。
 登録すると共有の Google カレンダーに予定が入り、Google スプレッドシートに記録が残ります。
 
-- 登録: https://aho-wono.github.io/KUEP-3DP-Log-Collector/
-- 使用履歴（だれでも見られる）: https://aho-wono.github.io/KUEP-3DP-Log-Collector/history.html
+- 登録と使用履歴: https://aho-wono.github.io/KUEP-3DP-Log-Collector/ （1 画面。使用履歴はだれでも見られる）
 - 利用分析（管理者だけ。パスワードが要る）: `admin.html`（どこからもリンクしていません）
 - カレンダー: [Google カレンダー](https://calendar.google.com/calendar/embed?src=4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com&ctz=Asia%2FTokyo)
   / [iCal](https://calendar.google.com/calendar/ical/4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com/public/basic.ics)
@@ -12,12 +11,14 @@
 ## 使い方
 
 1. スライサー（Bambu Studio など）でスライスしたら、その画面のスクリーンショットを登録ページに貼り付けます（Ctrl+V・ドラッグ・選択）。
-   フィラメントの種類・使用量（g / m）・造形時間・プリンター・データ名を読み取って欄に入れます。
+   フィラメントの種類・使用量（g / m）・造形時間・プリンターを読み取って欄に入れます。
    読み取りは端末の中で行い（[Tesseract.js](https://github.com/naptha/tesseract.js)）、画像は外に送りません。読めた欄は青くなるので、違っていたら直してください。
 2. 団体と使用者を選びます。一度登録した団体・名前は選択肢に出ます（団体を選ぶと、その団体の人が出ます）。個人の利用は団体「-」。
+   フィラメントの種類は選択式で、「その他」に入れた種類は次から選択肢に出ます。
 3. 開始日時を確かめて登録します。同じプリンターで時間が重なると警告が出ます。
-4. 使い終わったら、登録した端末の「この端末で登録したもの」から「結果を記録」で、実際の使用量と完了・失敗を入れます。
-   予定の取消もここからできます（カレンダーからも消えます）。
+4. 登録した内容は同じ画面の下の「使用履歴」の表に出ます。使い終わったら、自分が登録した行の「結果を記録」で
+   実際の使用量と完了・失敗を入れます。予定の取消もここからできます（カレンダーからも消えます）。
+   これらのボタンは、登録した端末にだけ出ます。
 
 使い終わってから記録だけ残す場合は「使い終わった（記録だけ）」を選びます。
 
@@ -32,7 +33,8 @@ Google Apps Script のウェブアプリ（カレンダーの持ち主の権限�
    └─ スプレッドシート「records」に記録を残す（記録の本体）
 ```
 
-- 公開の履歴に出すのは、使用者名・団体・プリンター・日時・フィラメント・使用量・データ名・用途です。連絡先とメモは管理者だけが見られます。
+- 使用履歴に出すのは、使用者名・団体・連絡先・プリンター・日時・フィラメントの種類と色・使用量・備考です（だれでも見られます）。
+- スプレッドシートの `filamentBrand`・`nozzle`・`fileName`・`purpose` の列は 0.1.0 の名残で、今は使いません（列をずらさないため残しています）。
 - 予定の変更・取消には、登録したときに端末に保存した合言葉（トークン）が要ります。管理者はパスワードで取消できます。
 - 管理パスワードは Apps Script のスクリプト プロパティに置き、ソースには書きません。10 回続けて間違えると 10 分間受け付けません。
 
@@ -74,7 +76,7 @@ uv run python -m http.server 8000   # → http://localhost:8000/site/
 ```
 
 - `tests/test_gas.py` は `gas/Code.gs` を、Google のサービスの偽物（`tests/js/gas_mock.js`）と一緒にブラウザの中で動かして確かめます。
-- `tests/test_app.py` は画面の通し（スクショの読み取り→登録→重なりの警告→結果の記録→履歴→管理ページ）です。
+- `tests/test_app.py` は画面の通し（スクショの読み取り→登録→履歴の表→重なりの警告→結果の記録→取消→管理ページ）です。
 - 版を上げるときは `CHANGELOG.md` の先頭・`pyproject.toml`・`site/js/config.js` の `VERSION` をそろえます（`tests/test_version.py`）。
 
 main に push すると GitHub Actions が検査してから `site/` を GitHub Pages に置きます。

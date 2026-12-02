@@ -297,3 +297,13 @@ def test_old_gas_message(app, base_url):
     toast = page.wait_for_selector(".toast.error")
     assert "古い版" in toast.inner_text() and "新バージョン" in toast.inner_text()
     assert page.locator("#rows tr[data-id]").count() == 1
+
+
+def test_admin_link(app, base_url):
+    page = app
+    for path in ["index.html", "history.html"]:
+        page.goto(f"{base_url}/site/{path}")
+        assert page.get_attribute(".admin-link", "href") == "admin.html"
+    page.click(".admin-link")
+    page.wait_for_selector("#password")
+    assert page.locator("nav a").all_inner_texts() == ["登録", "使用履歴", "管理者"]

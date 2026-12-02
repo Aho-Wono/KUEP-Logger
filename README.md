@@ -5,7 +5,7 @@
 
 - 登録: https://aho-wono.github.io/KUEP-Logger/
 - 使用履歴（だれでも見られる）: https://aho-wono.github.io/KUEP-Logger/history.html
-- 管理ページ（管理者だけ。パスワードが要る）: `admin.html`（どこからもリンクしていません）。
+- 管理ページ（管理者だけ。パスワードが要る）: `admin.html`（各ページの右上の「管理者」から開けます）。
   利用分析のほか、記録の編集・削除、選択肢（団体・使用者・フィラメントの種類・3DP の名前）の削除ができます
 - カレンダー: [Google カレンダー](https://calendar.google.com/calendar/embed?src=4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com&ctz=Asia%2FTokyo)
   / [iCal](https://calendar.google.com/calendar/ical/4j9h5u08kqjfhe9faj31ui71i4%40group.calendar.google.com/public/basic.ics)

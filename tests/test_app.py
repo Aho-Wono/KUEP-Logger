@@ -307,3 +307,30 @@ def test_admin_link(app, base_url):
     page.click(".admin-link")
     page.wait_for_selector("#password")
     assert page.locator("nav a").all_inner_texts() == ["登録", "使用履歴", "管理者"]
+
+
+def test_deleted_choices_do_not_come_back_from_device(app, base_url):
+    """端末が覚えている団体・名前・種類でも、受け口に無ければ選択肢に出さない（不具合報告: 消した「鳥人間」が出る）"""
+    page = app
+    page.evaluate("""() => {
+      gasCall({action: 'create', record: {name: '小野綾大', org: '京大機械研究会', printer: 'P1S 1号機',
+        start: '2026-12-10T01:00:00.000Z', printMinutes: 60}});
+      const t = gasCall({action: 'create', record: {name: 'テスト', org: '鳥人間', printer: 'P1S 1号機',
+        start: '2026-12-11T01:00:00.000Z', printMinutes: 60, filamentType: 'PLA-Silk'}});
+      gasCall({action: 'deleteRecord', id: t.id, password: 'secret-pw'});
+      gasCall({action: 'create', record: {name: '小野綾大', org: '機械研究会', printer: 'P1S 1号機',
+        start: '2026-12-12T01:00:00.000Z', printMinutes: 60}});
+      gasCall({action: 'hideChoice', org: '機械研究会', name: '小野綾大', password: 'secret-pw'});
+      localStorage.setItem('kuep.people', JSON.stringify({'鳥人間': ['テスト'], '機械研究会': ['小野綾大'], '京大機械研究会': ['小野綾大']}));
+      localStorage.setItem('kuep.me', JSON.stringify({org: '鳥人間', name: 'テスト'}));
+      localStorage.setItem('kuep.materials', JSON.stringify(['PLA-Silk']));
+    }""")
+    page.reload()
+    page.wait_for_function("document.querySelector('#org-select').options.length === 3")
+    assert page.locator("#org-select option").all_inner_texts() == ["-（個人）", "京大機械研究会", "＋ 新しい団体を入力"]
+    assert page.input_value("#org-select") == "-"           # 前回の「鳥人間」は消されたので個人から
+    assert page.input_value("#org-new") == ""
+    assert "PLA-Silk" not in page.locator("#material option").all_inner_texts()
+    # 端末の記憶も受け口の一覧に置き換わる
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('kuep.people'))") == {"京大機械研究会": ["小野綾大"]}
+    assert page.errors == []

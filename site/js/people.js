@@ -43,6 +43,13 @@ export function rememberPerson(org, name) {
   store.set('kuep.me', { org, name });
 }
 
+/** 端末の記憶を受け口の一覧で置き換える（受け口に届かないときの予備） */
+export function replaceLocalPeople(serverOrgs = []) {
+  const p = {};
+  for (const o of serverOrgs) p[o.org || INDIVIDUAL] = [...(o.names || [])];
+  store.set(KEY, p);
+}
+
 export function lastPerson() {
   return store.get('kuep.me', null);
 }

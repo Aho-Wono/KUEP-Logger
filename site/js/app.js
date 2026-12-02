@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { api, apiOk, apiReady, explain } from './api.js';
 import { $, $$, esc, fmtDateTime, fmtTime, toLocalInput, toast, store, orgLabel, initHeader } from './util.js';
 import { formatMinutes, parseMinutes } from './parse.js';
-import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson } from './people.js';
+import { INDIVIDUAL, mergePeople, localPeople, rememberPerson, lastPerson, replaceLocalPeople } from './people.js';
 import { addMine } from './mine.js';
 import { Timeline } from './timeline.js';
 
@@ -11,7 +11,8 @@ const NEW = '__new__';
 const MAT_KEY = 'kuep.materials';
 const PRN_KEY = 'kuep.printers';
 let people = mergePeople([], localPeople());
-let serverMaterials = [];
+let serverMaterials = null;   // 受け口が返した種類（読めるまでは null）
+let orgTyped = false;          // 利用者が新しい団体名・名前を自分で打ったか（前回の分を自動で入れただけなら false）
 let hiddenMaterials = [];
 let hidden = null;
 let serverPrinters = null;   // 受け口が持つ 3DP の名前の一覧（読めるまでは null）
@@ -33,6 +34,7 @@ function init() {
   renderOrgs(last?.org, last?.name);
 
   $('#org-select').addEventListener('change', () => { renderNames(); toggleNew(); });
+  $$('#org-new, #name-new').forEach((el) => el.addEventListener('input', () => { orgTyped = true; }));
   $('#name-select').addEventListener('change', toggleNew);
   $('#material').addEventListener('change', () => {
     $('#material-other').hidden = $('#material').value !== NEW;
@@ -98,12 +100,20 @@ async function loadPeople() {
   try {
     const r = await api('people');
     if (!r.ok) return;
-    const org = currentOrg(), name = currentName();
+    let org = currentOrg(), name = currentName();
     hidden = r.hidden || null;
     hiddenMaterials = hidden?.materials || [];
-    people = mergePeople(r.orgs, localPeople(), hidden);
+    // 受け口が読めたら、選択肢は受け口の一覧だけにする（管理者が消したもの・記録を削除したものを端末の記憶から復活させない）。
+    // 端末の記憶は受け口に届かないときの予備なので、受け口の一覧で置き換えておく
+    people = mergePeople(r.orgs, {}, hidden);
+    replaceLocalPeople(r.orgs);
     serverMaterials = r.materials || [];
+    store.set(MAT_KEY, serverMaterials.filter((m) => !CONFIG.MATERIALS.includes(m)));
     if (Array.isArray(r.printers) && r.printers.length) serverPrinters = r.printers;
+    // 前回の団体・名前が消されていたら「-（個人）」から始める（自分で打った新しい団体名はそのまま）
+    if (!orgTyped) {
+      if (!people[org]) { org = INDIVIDUAL; name = ''; } else if (name && !people[org].includes(name)) name = '';
+    }
     renderOrgs(org, name);
     renderMaterials();
     renderPrinters();
@@ -153,7 +163,7 @@ function currentName() {
 /** 決まった種類＋これまでに登録された種類＋この端末で入れた種類 */
 function materialList() {
   const list = [...CONFIG.MATERIALS];
-  for (const m of [...serverMaterials, ...store.get(MAT_KEY, [])]) {
+  for (const m of serverMaterials ?? store.get(MAT_KEY, [])) {
     if (m && !list.includes(m) && !hiddenMaterials.includes(m)) list.push(m);
   }
   return list;
@@ -432,6 +442,7 @@ async function send(rec, force) {
 }
 
 function resetAfterSubmit() {
+  orgTyped = false;
   for (const id of ['minutes', 'color', 'grams', 'meters', 'note', 'material-other']) $(`#${id}`).value = '';
   $('#material-other').hidden = true;
   $$('.from-ocr').forEach((el) => el.classList.remove('from-ocr'));
